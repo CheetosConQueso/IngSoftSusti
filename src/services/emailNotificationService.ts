@@ -19,7 +19,8 @@ export interface EmailNotification {
 export class EmailNotificationService {
   private resendApiKey = import.meta.env.VITE_RESEND_API_KEY || '';
   private resendBaseUrl = 'https://api.resend.com/emails';
-  private senderEmail = (import.meta as any)?.env?.VITE_RESEND_SENDER || 'noreply@chapatuchamba.local';
+  private senderEmail =
+    (import.meta as any)?.env?.VITE_RESEND_SENDER || 'noreply@chapatuchamba.local';
   private useSimulation = !this.resendApiKey;
 
   /**
@@ -43,27 +44,31 @@ export class EmailNotificationService {
         {
           from: `ChapaTuChamba <${this.senderEmail}>`,
           to: userEmail,
-          subject: `🎯 Nuevas ofertas de trabajo disponibles para ti - ${format(new Date(), 'd MMM yyyy', { locale: es })}`,
+          subject: `🎯 Nuevas ofertas de trabajo disponibles para ti - ${format(
+            new Date(),
+            'd MMM yyyy',
+            { locale: es }
+          )}`,
           html: htmlContent,
-          reply_to: 'support@chapatuchamba.local'
+          reply_to: 'support@chapatuchamba.local',
         },
         {
           headers: {
             Authorization: `Bearer ${this.resendApiKey}`,
-            'Content-Type': 'application/json'
-          }
+            'Content-Type': 'application/json',
+          },
         }
       );
 
       return {
         success: true,
-        messageId: response.data.id
+        messageId: response.data.id,
       };
     } catch (error: any) {
       console.error('Error enviando email de notificación:', error);
       return {
         success: false,
-        error: error.response?.data?.message || error.message
+        error: error.response?.data?.message || error.message,
       };
     }
   }
@@ -90,27 +95,29 @@ export class EmailNotificationService {
         {
           from: `ChapaTuChamba <${this.senderEmail}>`,
           to: userEmail,
-          subject: `📊 Reporte ${period === 'weekly' ? 'Semanal' : 'Mensual'} de Oportunidades Laborales`,
+          subject: `📊 Reporte ${
+            period === 'weekly' ? 'Semanal' : 'Mensual'
+          } de Oportunidades Laborales`,
           html: htmlContent,
-          reply_to: 'support@chapatuchamba.local'
+          reply_to: 'support@chapatuchamba.local',
         },
         {
           headers: {
             Authorization: `Bearer ${this.resendApiKey}`,
-            'Content-Type': 'application/json'
-          }
+            'Content-Type': 'application/json',
+          },
         }
       );
 
       return {
         success: true,
-        messageId: response.data.id
+        messageId: response.data.id,
       };
     } catch (error: any) {
       console.error('Error enviando reporte:', error);
       return {
         success: false,
-        error: error.response?.data?.message || error.message
+        error: error.response?.data?.message || error.message,
       };
     }
   }
@@ -121,7 +128,8 @@ export class EmailNotificationService {
   private generateEmailHtml(jobs: JobListing[], userName: string): string {
     const jobCards = jobs
       .slice(0, 10) // Máximo 10 ofertas por email
-      .map(job => `
+      .map(
+        (job) => `
         <tr style="border-bottom: 1px solid #e5e7eb;">
           <td style="padding: 20px; text-align: left;">
             <h3 style="margin: 0 0 8px 0; color: #1f2937; font-size: 18px;">
@@ -134,21 +142,30 @@ export class EmailNotificationService {
               ${this.escapeHtml(job.description?.substring(0, 150) || 'Sin descripción')}...
             </p>
             <div style="display: flex; gap: 12px; margin: 12px 0 0 0;">
-              ${job.salary ? `
+              ${
+                job.salary
+                  ? `
                 <span style="background: #dbeafe; color: #1e40af; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">
-                  💰 $${Math.round(job.salary.min / 1000)}k - $${Math.round(job.salary.max / 1000)}k USD
+                  💰 $${Math.round(job.salary.min / 1000)}k - $${Math.round(
+                      job.salary.max / 1000
+                    )}k USD
                 </span>
-              ` : ''}
+              `
+                  : ''
+              }
               <span style="background: #e0e7ff; color: #4338ca; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">
                 📅 Hace ${this.daysAgo(job.postedDate)} días
               </span>
             </div>
-            <a href="${job.jobUrl}" style="display: inline-block; margin-top: 12px; background: #2563eb; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">
+            <a href="${
+              job.jobUrl
+            }" style="display: inline-block; margin-top: 12px; background: #2563eb; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px;">
               Ver Oferta →
             </a>
           </td>
         </tr>
-      `)
+      `
+      )
       .join('');
 
     return `
@@ -175,7 +192,9 @@ export class EmailNotificationService {
                 ¡Hola ${this.escapeHtml(userName)}! 👋
               </h2>
               <p style="margin: 0 0 20px 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
-                Encontramos <strong>${jobs.length}</strong> nueva${jobs.length !== 1 ? 's' : ''} oferta${jobs.length !== 1 ? 's' : ''} que coinciden con tus preferencias.
+                Encontramos <strong>${jobs.length}</strong> nueva${
+      jobs.length !== 1 ? 's' : ''
+    } oferta${jobs.length !== 1 ? 's' : ''} que coinciden con tus preferencias.
               </p>
 
               <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
@@ -212,15 +231,17 @@ export class EmailNotificationService {
    * Genera HTML para reporte de ofertas
    */
   private generateReportHtml(jobs: JobListing[], userName: string, period: string): string {
-    const avgSalary = jobs.length > 0
-      ? Math.round(
-          jobs.reduce((sum, j) => sum + ((j.salary?.max || 0) + (j.salary?.min || 0)) / 2, 0) / jobs.length
-        )
-      : 0;
+    const avgSalary =
+      jobs.length > 0
+        ? Math.round(
+            jobs.reduce((sum, j) => sum + ((j.salary?.max || 0) + (j.salary?.min || 0)) / 2, 0) /
+              jobs.length
+          )
+        : 0;
 
     const skillsMap: { [key: string]: number } = {};
-    jobs.forEach(j => {
-      j.skills?.forEach(s => {
+    jobs.forEach((j) => {
+      j.skills?.forEach((s) => {
         skillsMap[s] = (skillsMap[s] || 0) + 1;
       });
     });
@@ -242,7 +263,9 @@ export class EmailNotificationService {
         <table style="width: 100%; max-width: 600px; margin: 0 auto; background-color: white; border-radius: 8px; overflow: hidden;">
           <tr style="background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
             <td style="padding: 30px; color: white; text-align: center;">
-              <h1 style="margin: 0; font-size: 24px;">📊 Reporte ${period === 'weekly' ? 'Semanal' : 'Mensual'}</h1>
+              <h1 style="margin: 0; font-size: 24px;">📊 Reporte ${
+                period === 'weekly' ? 'Semanal' : 'Mensual'
+              }</h1>
               <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.9;">Análisis de Oportunidades Laborales</p>
             </td>
           </tr>
@@ -254,11 +277,15 @@ export class EmailNotificationService {
               <table style="width: 100%; margin: 20px 0;">
                 <tr>
                   <td style="padding: 12px; background: #f0fdf4; border-radius: 4px; text-align: center; margin-right: 10px; flex: 1;">
-                    <div style="font-size: 24px; color: #059669; font-weight: bold;">${jobs.length}</div>
+                    <div style="font-size: 24px; color: #059669; font-weight: bold;">${
+                      jobs.length
+                    }</div>
                     <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">Nuevas Ofertas</div>
                   </td>
                   <td style="padding: 12px; background: #f0fdf4; border-radius: 4px; text-align: center; margin-right: 10px; flex: 1;">
-                    <div style="font-size: 24px; color: #059669; font-weight: bold;">$${Math.round(avgSalary / 1000)}k</div>
+                    <div style="font-size: 24px; color: #059669; font-weight: bold;">$${Math.round(
+                      avgSalary / 1000
+                    )}k</div>
                     <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">Salario Promedio</div>
                   </td>
                 </tr>
@@ -296,9 +323,9 @@ export class EmailNotificationService {
       '<': '&lt;',
       '>': '&gt;',
       '"': '&quot;',
-      "'": '&#039;'
+      "'": '&#039;',
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 
   private daysAgo(date: Date): number {

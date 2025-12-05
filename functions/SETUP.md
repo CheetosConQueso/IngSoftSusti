@@ -62,6 +62,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
 ## 🔧 Servicios Implementados
 
 ### `talentSolutionService.ts`
+
 - Búsqueda de empleos desde Google Cloud Talent Solution API
 - Métodos:
   - `searchJobs()` - Búsqueda con parámetros
@@ -69,6 +70,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
   - `listAllJobs()` - Listar todos los empleos
 
 ### `jobValidationService.ts`
+
 - Validación y filtrado de empleos
 - Verificación de:
   - Expiración del puesto
@@ -77,6 +79,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
   - Calidad de datos
 
 ### `resendService.ts`
+
 - Envío de emails con Resend API
 - Métodos:
   - `sendJobNotification()` - Notificación con ofertas
@@ -84,6 +87,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
   - HTML templating con estilos responsivos
 
 ### `jobMatchingService.ts`
+
 - Matching entre empleos y preferencias del usuario
 - Cálculo de puntuación (0-100):
   - Ubicación: 20 puntos
@@ -93,6 +97,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
   - Salario: 20 puntos
 
 ### `firestoreService.ts`
+
 - Almacenamiento en Firestore
 - Colecciones:
   - `jobs_raw` - Empleos sin procesar
@@ -104,6 +109,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
 ## 📊 Estructura de Datos
 
 ### RawJob
+
 ```typescript
 {
   id: string;
@@ -126,6 +132,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
 ```
 
 ### CleanJob (extends RawJob)
+
 ```typescript
 {
   // + campos de RawJob
@@ -138,6 +145,7 @@ firebase deploy --only functions:syncJobsFromTalentSolution
 ```
 
 ### MatchedJob (extends CleanJob)
+
 ```typescript
 {
   // + campos de CleanJob
@@ -200,24 +208,30 @@ firebase deploy --only functions:syncJobsFromTalentSolution
 ## ⏰ Funciones Programadas
 
 ### `sendJobNotifications` - Cada 6 horas
+
 Envía notificaciones personalizadas según:
+
 - Frecuencia de email del usuario (daily/weekly/monthly)
 - Máximo de ofertas por notificación
 - Formato preferido (summary/detailed)
 
 ### `sendWeeklyJobReport` - Cada lunes a las 9 AM
+
 Reporte semanal con:
+
 - Total de ofertas encontradas
 - Salario promedio
 - Top skills demandados
 - Top 10 ofertas destacadas
 
 ### `sendMonthlyJobReport` - 1° de cada mes a las 9 AM
+
 Reporte mensual con estadísticas completas del mes
 
 ## 🧪 Testing
 
 ### Test de sincronización
+
 ```bash
 curl -X POST http://localhost:5001/chapatuchamba-cdd3a/us-central1/syncJobsFromTalentSolution \
   -H "Content-Type: application/json" \
@@ -229,6 +243,7 @@ curl -X POST http://localhost:5001/chapatuchamba-cdd3a/us-central1/syncJobsFromT
 ```
 
 ### Test de status
+
 ```bash
 curl http://localhost:5001/chapatuchamba-cdd3a/us-central1/getSyncStatus
 ```
@@ -274,6 +289,7 @@ functions/
 ## 📝 Logs
 
 Ver logs en tiempo real:
+
 ```bash
 firebase functions:log
 ```
@@ -281,12 +297,15 @@ firebase functions:log
 ## 🚨 Troubleshooting
 
 ### Error: "Service account file not found"
+
 - Verifica que `chapatuchamba-cdd3a-545236e49c03.json` esté en `functions/`
 
 ### Error: "API not enabled"
+
 - Habilita Google Cloud Talent Solution API en Google Cloud Console
 
 ### Error: "Permission denied"
+
 - Verifica que el service account tenga roles:
   - `roles/cloudfunctions.developer`
   - `roles/iam.serviceAccountUser`

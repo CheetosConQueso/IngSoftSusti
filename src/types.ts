@@ -17,7 +17,14 @@ export interface JobOffer {
   salaryMin?: number;
   salaryMax?: number;
   description?: string;
-  contractType?: 'Full-time' | 'Part-time' | 'Contract' | 'Temporary' | 'Internship' | 'full-time' | 'part-time';
+  contractType?:
+    | 'Full-time'
+    | 'Part-time'
+    | 'Contract'
+    | 'Temporary'
+    | 'Internship'
+    | 'full-time'
+    | 'part-time';
   postedBy?: string;
   postedAt?: string;
   postedDate?: Date;

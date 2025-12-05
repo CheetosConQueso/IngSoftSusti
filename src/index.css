@@ -7,16 +7,16 @@
 body {
   margin: 0;
   font-family: 'Inter', sans-serif;
-  background-color: #F3F4F6;
+  background-color: #f3f4f6;
   -webkit-font-smoothing: antialiased;
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-    display: none;
+  display: none;
 }
 .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -26,6 +26,6 @@ body {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #CBD5E1;
+  background-color: #cbd5e1;
   border-radius: 20px;
 }

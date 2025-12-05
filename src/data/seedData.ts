@@ -8,7 +8,8 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
     salaryMin: 80000,
     salaryMax: 120000,
     contractType: 'Full-time',
-    description: 'Buscamos un ingeniero Full Stack apasionado con experiencia en TypeScript, React y Node.js para unirse a nuestro equipo global.',
+    description:
+      'Buscamos un ingeniero Full Stack apasionado con experiencia en TypeScript, React y Node.js para unirse a nuestro equipo global.',
     postedBy: 'rec_gt',
     postedAt: new Date(Date.now() - 86400000).toISOString(),
     keywords: ['react', 'node', 'typescript', 'fullstack'],
@@ -22,7 +23,8 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
     salaryMin: 60000,
     salaryMax: 90000,
     contractType: 'Contract',
-    description: 'Análisis de grandes volúmenes de datos usando Python y SQL. Se requiere experiencia previa en sector financiero.',
+    description:
+      'Análisis de grandes volúmenes de datos usando Python y SQL. Se requiere experiencia previa en sector financiero.',
     postedBy: 'rec_di',
     postedAt: new Date(Date.now() - 345600000).toISOString(),
     keywords: ['python', 'sql', 'datos', 'senior'],
@@ -36,7 +38,8 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
     salaryMin: 35000,
     salaryMax: 50000,
     contractType: 'Full-time',
-    description: 'Diseño de interfaces centrado en el usuario utilizando Figma y principios de accesibilidad.',
+    description:
+      'Diseño de interfaces centrado en el usuario utilizando Figma y principios de accesibilidad.',
     postedBy: 'rec_cds',
     postedAt: new Date(Date.now() - 172800000).toISOString(),
     keywords: ['ux', 'ui', 'figma', 'diseño', 'junior'],
@@ -50,7 +53,8 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
     salaryMin: 18000,
     salaryMax: 24000,
     contractType: 'Internship',
-    description: 'Asistencia en el monitoreo de redes y análisis de vulnerabilidades. Excelente oportunidad para aprender.',
+    description:
+      'Asistencia en el monitoreo de redes y análisis de vulnerabilidades. Excelente oportunidad para aprender.',
     postedBy: 'rec_sf',
     postedAt: new Date(Date.now() - 604800000).toISOString(),
     keywords: ['ciberseguridad', 'pasante', 'seguridad'],

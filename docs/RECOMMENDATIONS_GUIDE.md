@@ -14,20 +14,26 @@ El sistema calcula un score (0-100%) para cada oferta basándose en:
 ## 🎯 Cómo Usar las Recomendaciones
 
 ### 1. Completar Preferencias
+
 Primero, dirígete a **Preferencias** y completa:
+
 - Palabras clave de búsqueda (ej: "React", "Node.js", "Python")
 - Ubicaciones preferidas (ej: "Madrid", "Remoto", "Barcelona")
 - Rango salarial (mín - máx)
 - Tipo de contrato preferido
 
 ### 2. Ver Recomendaciones Personalizadas
+
 En la pantalla **Buscar Empleos**:
+
 - El tab "Recomendaciones" muestra ofertas ordenadas por relevancia
 - Cada tarjeta muestra el % de coincidencia
 - Las ofertas con score >80% son especialmente recomendadas
 
 ### 3. Acciones Disponibles
+
 Para cada recomendación puedes:
+
 - ❤️ **Guardar**: Agregue a tu lista de empleos guardados
 - **Ver Oferta**: Abre la oferta en el sitio original
 - **Correo**: Envía recomendaciones por email
@@ -40,12 +46,15 @@ Para cada recomendación puedes:
 import { useJobRecommendations } from '@/hooks/useJobRecommendations';
 
 function MyComponent() {
-  const { recommendedJobs, scores, matchPercentage, loading, error } = 
-    useJobRecommendations(userId, allJobs, 0.5);
+  const { recommendedJobs, scores, matchPercentage, loading, error } = useJobRecommendations(
+    userId,
+    allJobs,
+    0.5
+  );
 
   return (
     <>
-      {recommendedJobs.map(job => (
+      {recommendedJobs.map((job) => (
         <div key={job.id}>
           <h3>{job.title}</h3>
           <p>Match: {matchPercentage(job.id)}</p>
@@ -68,7 +77,7 @@ import { RecommendationsPanel } from '@/components/RecommendationsPanel';
   onNavigateToJob={(jobId) => handleNavigate(jobId)}
   savedJobIds={savedJobIds}
   matchThreshold={0.5}
-/>
+/>;
 ```
 
 ## 📈 Próximas Mejoras
@@ -82,11 +91,13 @@ import { RecommendationsPanel } from '@/components/RecommendationsPanel';
 ## 🐛 Troubleshooting
 
 **P: No veo ninguna recomendación**
+
 - R: Asegúrate de completar tus preferencias en la pantalla Preferencias
 
 **P: Los scores son muy bajos**
+
 - R: El algoritmo es conservador. Intenta bajar el matchThreshold a 0.3 o 0.4
 
 **P: Quiero cambiar el algoritmo de scoring**
-- R: Edita `src/services/jobStorageService.ts`, método `calculateJobMatchScore()`
 
+- R: Edita `src/services/jobStorageService.ts`, método `calculateJobMatchScore()`

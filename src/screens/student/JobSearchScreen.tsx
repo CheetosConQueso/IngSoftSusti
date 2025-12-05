@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Briefcase, MapPin, DollarSign, Clock, Bookmark, Mail, MoreVertical } from 'lucide-react';
+import {
+  Search,
+  Briefcase,
+  MapPin,
+  DollarSign,
+  Clock,
+  Bookmark,
+  Mail,
+  MoreVertical,
+} from 'lucide-react';
 import jobSearchService, { JobListing } from '@/services/jobSearchService';
 import emailNotificationService from '@/services/emailNotificationService';
 import jobStorageService from '@/services/jobStorageService';
@@ -29,7 +38,7 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
     const loadSaved = async () => {
       try {
         const saved = await jobStorageService.getSavedJobs(userEmail);
-        const ids = new Set(saved.map(s => s.jobId));
+        const ids = new Set(saved.map((s) => s.jobId));
         setSavedJobIds(ids);
       } catch (error) {
         console.error('Error cargando ofertas guardadas:', error);
@@ -98,8 +107,8 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
   const handleSendEmail = async () => {
     try {
       setLoading(true);
-      const jobsToSend = jobs.filter(j => selectedJobs.has(j.id));
-      
+      const jobsToSend = jobs.filter((j) => selectedJobs.has(j.id));
+
       if (jobsToSend.length === 0) {
         alert('Por favor selecciona al menos una oferta');
         return;
@@ -127,7 +136,9 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
 
   const formatSalary = (salary?: { min: number; max: number; currency: string }) => {
     if (!salary) return 'Salario no especificado';
-    return `$${Math.round(salary.min / 1000)}k - $${Math.round(salary.max / 1000)}k ${salary.currency}`;
+    return `$${Math.round(salary.min / 1000)}k - $${Math.round(salary.max / 1000)}k ${
+      salary.currency
+    }`;
   };
 
   return (
@@ -136,14 +147,18 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">🔍 Encuentra tu Próximo Empleo</h1>
-          <p className="text-gray-600">Busca en cientos de ofertas de empleo reales adaptadas a ti</p>
+          <p className="text-gray-600">
+            Busca en cientos de ofertas de empleo reales adaptadas a ti
+          </p>
         </div>
 
         {/* Search Bar */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Puesto/Habilidad</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Puesto/Habilidad
+              </label>
               <Input
                 type="text"
                 placeholder="ej: Frontend Developer, Data Science"
@@ -179,7 +194,8 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
           <div className="bg-blue-100 border border-blue-300 rounded-lg p-4 mb-6 flex justify-between items-center">
             <div className="flex items-center gap-3">
               <span className="font-semibold text-blue-900">
-                {selectedJobs.size} oferta{selectedJobs.size !== 1 ? 's' : ''} seleccionada{selectedJobs.size !== 1 ? 's' : ''}
+                {selectedJobs.size} oferta{selectedJobs.size !== 1 ? 's' : ''} seleccionada
+                {selectedJobs.size !== 1 ? 's' : ''}
               </span>
             </div>
             <Button
@@ -196,7 +212,8 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
         {/* Success Message */}
         {emailSent && (
           <div className="bg-green-100 border border-green-300 text-green-800 px-4 py-3 rounded-lg mb-6">
-            ✅ Email enviado exitosamente con {selectedJobs.size} oferta{selectedJobs.size !== 1 ? 's' : ''}
+            ✅ Email enviado exitosamente con {selectedJobs.size} oferta
+            {selectedJobs.size !== 1 ? 's' : ''}
           </div>
         )}
 
@@ -245,16 +262,18 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
                   {job.postedDate && (
                     <div className="flex items-center text-gray-500 text-sm">
                       <Clock size={16} className="mr-2" />
-                      Hace {Math.floor((Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24))} días
+                      Hace{' '}
+                      {Math.floor(
+                        (Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24)
+                      )}{' '}
+                      días
                     </div>
                   )}
                 </div>
 
                 {/* Description */}
                 {job.description && (
-                  <p className="text-gray-600 text-sm line-clamp-3">
-                    {job.description}
-                  </p>
+                  <p className="text-gray-600 text-sm line-clamp-3">{job.description}</p>
                 )}
 
                 {/* Skills */}
@@ -301,7 +320,9 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
         {!loading && jobs.length === 0 && (
           <div className="text-center py-16">
             <Briefcase size={48} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-500 text-lg">No se encontraron ofertas. Intenta con otros criterios de búsqueda.</p>
+            <p className="text-gray-500 text-lg">
+              No se encontraron ofertas. Intenta con otros criterios de búsqueda.
+            </p>
           </div>
         )}
 

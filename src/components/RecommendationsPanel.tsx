@@ -22,7 +22,7 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
   onSaveJob,
   onNavigateToJob,
   savedJobIds = new Set(),
-  matchThreshold = 0.5
+  matchThreshold = 0.5,
 }) => {
   const { recommendedJobs, scores, loading, error, matchPercentage } = useJobRecommendations(
     userId,
@@ -102,7 +102,7 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayedJobs.map((job) => {
             const matchScore = selectedTab === 'recommendations' ? scores[job.id] || 0 : 0;
-            
+
             return (
               <div key={job.id} className={selectedTab === 'recommendations' ? 'relative' : ''}>
                 {/* Mostrar score solo para recomendaciones */}
@@ -113,7 +113,7 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
                     </div>
                   </div>
                 )}
-                
+
                 <RecommendedJobsCard
                   title={job.title}
                   company={job.company}
@@ -148,10 +148,20 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
           <h4 className="font-semibold text-gray-900 mb-2">💡 Sobre el Score de Matching</h4>
           <ul className="text-sm text-gray-700 space-y-1">
-            <li>🟢 <span className="font-medium">&gt;80%:</span> Excelente coincidencia - Muy recomendado</li>
-            <li>🔵 <span className="font-medium">60-80%:</span> Buena coincidencia - Considéralo</li>
-            <li>🟡 <span className="font-medium">40-60%:</span> Coincidencia parcial - Podría ser interesante</li>
-            <li>🟠 <span className="font-medium">&lt;40%:</span> Baja coincidencia - Menos relevante</li>
+            <li>
+              🟢 <span className="font-medium">&gt;80%:</span> Excelente coincidencia - Muy
+              recomendado
+            </li>
+            <li>
+              🔵 <span className="font-medium">60-80%:</span> Buena coincidencia - Considéralo
+            </li>
+            <li>
+              🟡 <span className="font-medium">40-60%:</span> Coincidencia parcial - Podría ser
+              interesante
+            </li>
+            <li>
+              🟠 <span className="font-medium">&lt;40%:</span> Baja coincidencia - Menos relevante
+            </li>
           </ul>
         </div>
       )}

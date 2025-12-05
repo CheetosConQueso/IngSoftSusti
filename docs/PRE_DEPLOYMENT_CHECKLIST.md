@@ -3,6 +3,7 @@
 ## 📋 Antes de Desplegar
 
 ### Archivos y Estructura
+
 - [ ] Verificar que `functions/src/` contiene todos los servicios
 - [ ] Confirmair que `functions/chapatuchamba-cdd3a-545236e49c03.json` existe
 - [ ] Verificar que `package.json` tiene todas las dependencias actualizadas
@@ -10,6 +11,7 @@
 - [ ] Verificar que `.env.local` tiene las credenciales de Firebase
 
 ### Variables de Entorno
+
 - [ ] `VITE_FIREBASE_API_KEY` - presente en `.env.local`
 - [ ] `VITE_FIREBASE_AUTH_DOMAIN` - presente en `.env.local`
 - [ ] `VITE_FIREBASE_PROJECT_ID` - debe ser `chapatuchamba-cdd3a`
@@ -20,11 +22,13 @@
 - [ ] `RESEND_API_KEY` - será configurado en Firebase via CLI
 
 ### Google Cloud
+
 - [ ] Verificar que Google Cloud Talent Solution API está **habilitada**
 - [ ] Verificar que el service account tiene permisos de Talent Solution
 - [ ] Verificar que el service account tiene permisos de Firestore
 
 ### Firebase
+
 - [ ] Proyecto `chapatuchamba-cdd3a` existe
 - [ ] Firestore está habilitado en el proyecto
 - [ ] Cloud Functions están habilitadas
@@ -32,6 +36,7 @@
 - [ ] Se ejecutó `firebase login`
 
 ### Firestore
+
 - [ ] Las siguientes colecciones estarán creadas automáticamente:
   - `jobs_raw`
   - `jobs_clean`
@@ -46,6 +51,7 @@
 ## 🚀 Proceso de Despliegue
 
 ### Paso 1: Preparación
+
 ```bash
 # Ir a la carpeta de funciones
 cd functions
@@ -58,9 +64,11 @@ npm run build
 
 # Verificar que no hay errores
 ```
+
 - [ ] `npm run build` compiló sin errores
 
 ### Paso 2: Configurar Variables en Firebase
+
 ```bash
 # Desde la raíz del proyecto
 firebase functions:config:set resend.api_key="re_ABZCSZ5w_EQ2shfJ7h8Vpvt64Sja6wQma"
@@ -68,13 +76,16 @@ firebase functions:config:set resend.api_key="re_ABZCSZ5w_EQ2shfJ7h8Vpvt64Sja6wQ
 # Verificar configuración guardada
 firebase functions:config:get
 ```
+
 - [ ] RESEND_API_KEY está configurada en Firebase
 
 ### Paso 3: Desplegar
+
 ```bash
 # Desde la raíz del proyecto
 firebase deploy --only functions
 ```
+
 - [ ] Deployment completó exitosamente
 - [ ] Ver en Firebase Console > Cloud Functions
 - [ ] Todas las funciones aparecen con status ✅
@@ -82,30 +93,38 @@ firebase deploy --only functions
 ### Paso 4: Verificación Post-Despliegue
 
 #### Test de syncJobsFromTalentSolution
+
 ```bash
 curl -X POST https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/syncJobsFromTalentSolution \
   -H "Content-Type: application/json" \
   -d '{"query":"software engineer","location":"USA","pageSize":10}'
 ```
+
 - [ ] API responde con status 200
 - [ ] Respuesta contiene `stats` con conteos
 
 #### Test de getSyncStatus
+
 ```bash
 curl https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/getSyncStatus
 ```
+
 - [ ] API responde con status 200
 - [ ] Contiene `status: "operational"`
 
 #### Ver Logs
+
 ```bash
 firebase functions:log
 ```
+
 - [ ] No hay errores en los logs
 - [ ] Ves logs de las funciones desplegadas
 
 #### Verificar Firestore
+
 En Firebase Console > Firestore:
+
 - [ ] Aparecen documentos en `jobs_raw`
 - [ ] Aparecen documentos en `jobs_clean`
 - [ ] Documentos tienen estructura correcta
@@ -115,6 +134,7 @@ En Firebase Console > Firestore:
 ## 🔧 Troubleshooting Durante Despliegue
 
 ### Error: "Service account file not found"
+
 ```bash
 # Verificar que el archivo existe
 ls -la functions/chapatuchamba-cdd3a-545236e49c03.json
@@ -124,12 +144,14 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ```
 
 ### Error: "API not enabled"
+
 1. Ve a Google Cloud Console
 2. Busca "Cloud Talent Solution API"
 3. Click "Enable"
 4. Espera 2-3 minutos y vuelve a desplegar
 
 ### Error: "Permission denied"
+
 1. Ve a Google Cloud Console > IAM
 2. Asegúrate que el service account tenga estos roles:
    - Cloud Functions Developer
@@ -137,11 +159,13 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
    - Talent Solution API User
 
 ### Error: "Timeout"
+
 - Las validaciones de sitios web pueden tardar
 - Aumentar timeout en jobValidationService.ts a 5000ms
 - O usar Promise.race() para límite de tiempo
 
 ### Error: "TypeError: Cannot read property 'toDate'"
+
 - Verificar que usas `admin.firestore.Timestamp` en functions
 - Y `Timestamp` de `firebase/firestore` en frontend
 
@@ -150,6 +174,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ## 📊 Verificación de Funcionalidad
 
 ### Función: syncJobsFromTalentSolution
+
 ```
 ✅ Recibe query, location, pageSize
 ✅ Llama Google Cloud Talent Solution API
@@ -160,6 +185,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ```
 
 ### Función: sendJobNotifications
+
 ```
 ✅ Se ejecuta cada 6 horas automáticamente
 ✅ Obtiene todos los usuarios
@@ -174,6 +200,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ```
 
 ### Función: sendWeeklyJobReport
+
 ```
 ✅ Se ejecuta lunes a las 9 AM
 ✅ Obtiene todos los usuarios con frecuencia semanal
@@ -183,6 +210,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ```
 
 ### Función: sendMonthlyJobReport
+
 ```
 ✅ Se ejecuta 1° de mes a las 9 AM
 ✅ Obtiene todos los usuarios con frecuencia mensual
@@ -198,35 +226,43 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ### Simulación del Flujo Completo
 
 1. **Crear usuario de prueba**
+
    ```bash
    # En Firebase Console > Authentication
    # Crear usuario: test@chapatuchamba.com / password123
    ```
+
    - [ ] Usuario creado
 
 2. **Guardar preferencias**
+
    ```bash
    # Manualmente en Firestore o via función
    # Colección: user_preferences
    # Documento: test@chapatuchamba.com
    ```
+
    - [ ] Preferencias guardadas
 
 3. **Sincronizar empleos**
+
    ```bash
    curl -X POST https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/syncJobsFromTalentSolution \
      -H "Content-Type: application/json" \
      -d '{"query":"technology","location":"USA","pageSize":50}'
    ```
+
    - [ ] Empleos sincronizados
    - [ ] Aparecen en `jobs_raw`
    - [ ] Aparecen validados en `jobs_clean`
 
 4. **Disparar notificación (para testing)**
+
    ```bash
    # Crear un documento de prueba en user_preferences con email real
    # Esperar 6 horas O ejecutar función manualmente
    ```
+
    - [ ] Email recibido en inbox del usuario
    - [ ] Contiene ofertas personalizadas
    - [ ] Tiene score de relevancia
@@ -252,6 +288,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ## 📞 Checklits Finales
 
 ### Antes de Producción
+
 - [ ] Todos los tests pasan
 - [ ] Logs muestran ejecuciones sin errores
 - [ ] Emails se envían exitosamente
@@ -259,6 +296,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 - [ ] Performance es aceptable
 
 ### Para Usuarios
+
 - [ ] Usuarios pueden configurar preferencias
 - [ ] Usuarios reciben emails personalizados
 - [ ] UI muestra ofertas con scores
@@ -269,14 +307,17 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ## 📝 Notas Importantes
 
 1. **Primera sincronización puede tardar**
+
    - Validar sitios web toma tiempo
    - Aumentar timeout si es necesario
 
 2. **Límites de Google Cloud Talent Solution**
+
    - Verificar cuota asignada
    - Puede haber límites de request
 
 3. **Límites de Resend**
+
    - Plan gratuito: 3,000 emails/día
    - Verificar límites según plan
 
@@ -289,6 +330,7 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ## ✨ ¡Listo para Producción!
 
 Cuando todos los items estén marcados ✅, tu sistema está:
+
 - ✅ Completamente integrado
 - ✅ Testeado
 - ✅ Listo para usuarios reales
@@ -296,4 +338,3 @@ Cuando todos los items estén marcados ✅, tu sistema está:
 - ✅ Seguro
 
 ¡Felicidades! 🎉
-

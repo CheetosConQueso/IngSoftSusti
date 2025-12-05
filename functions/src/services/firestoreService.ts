@@ -73,10 +73,7 @@ export async function saveCleanJobs(jobs: CleanJob[]): Promise<string[]> {
 /**
  * Guarda empleos personalizados para un usuario
  */
-export async function saveMatchedJobs(
-  userId: string,
-  jobs: MatchedJob[]
-): Promise<string[]> {
+export async function saveMatchedJobs(userId: string, jobs: MatchedJob[]): Promise<string[]> {
   try {
     const ids: string[] = [];
 
@@ -96,9 +93,7 @@ export async function saveMatchedJobs(
       ids.push(docRef.id);
     }
 
-    functions.logger.info(
-      `[FIRESTORE] Saved ${ids.length} matched jobs for user ${userId}`
-    );
+    functions.logger.info(`[FIRESTORE] Saved ${ids.length} matched jobs for user ${userId}`);
     return ids;
   } catch (error) {
     functions.logger.error('[FIRESTORE] Error saving matched jobs:', error);
@@ -109,9 +104,7 @@ export async function saveMatchedJobs(
 /**
  * Obtiene empleos limpios válidos
  */
-export async function getValidCleanJobs(
-  pageSize: number = 100
-): Promise<CleanJob[]> {
+export async function getValidCleanJobs(pageSize: number = 100): Promise<CleanJob[]> {
   try {
     const snapshot = await db
       .collection('jobs_clean')
@@ -159,10 +152,7 @@ export async function getMatchedJobsForUser(
       ...doc.data(),
     })) as MatchedJob[];
   } catch (error) {
-    functions.logger.error(
-      `[FIRESTORE] Error getting matched jobs for user ${userId}:`,
-      error
-    );
+    functions.logger.error(`[FIRESTORE] Error getting matched jobs for user ${userId}:`, error);
     return [];
   }
 }
@@ -170,19 +160,18 @@ export async function getMatchedJobsForUser(
 /**
  * Guarda preferencias de usuario
  */
-export async function saveUserPreferences(
-  preferences: UserPreferencesDoc
-): Promise<void> {
+export async function saveUserPreferences(preferences: UserPreferencesDoc): Promise<void> {
   try {
-    await db.collection('user_preferences').doc(preferences.userId).set({
-      ...preferences,
-      updatedAt: admin.firestore.Timestamp.fromDate(preferences.updatedAt),
-      createdAt: admin.firestore.Timestamp.fromDate(preferences.createdAt),
-    });
+    await db
+      .collection('user_preferences')
+      .doc(preferences.userId)
+      .set({
+        ...preferences,
+        updatedAt: admin.firestore.Timestamp.fromDate(preferences.updatedAt),
+        createdAt: admin.firestore.Timestamp.fromDate(preferences.createdAt),
+      });
 
-    functions.logger.info(
-      `[FIRESTORE] Saved preferences for user ${preferences.userId}`
-    );
+    functions.logger.info(`[FIRESTORE] Saved preferences for user ${preferences.userId}`);
   } catch (error) {
     functions.logger.error('[FIRESTORE] Error saving user preferences:', error);
     throw error;
@@ -192,9 +181,7 @@ export async function saveUserPreferences(
 /**
  * Obtiene preferencias de usuario
  */
-export async function getUserPreferences(
-  userId: string
-): Promise<UserPreferencesDoc | null> {
+export async function getUserPreferences(userId: string): Promise<UserPreferencesDoc | null> {
   try {
     const docSnap = await db.collection('user_preferences').doc(userId).get();
 
@@ -209,10 +196,7 @@ export async function getUserPreferences(
       createdAt: data!.createdAt?.toDate?.() || new Date(),
     } as UserPreferencesDoc;
   } catch (error) {
-    functions.logger.error(
-      `[FIRESTORE] Error getting preferences for user ${userId}:`,
-      error
-    );
+    functions.logger.error(`[FIRESTORE] Error getting preferences for user ${userId}:`, error);
     return null;
   }
 }
@@ -220,9 +204,7 @@ export async function getUserPreferences(
 /**
  * Guarda un registro de notificación enviada
  */
-export async function saveEmailNotificationLog(
-  log: EmailNotificationLog
-): Promise<string> {
+export async function saveEmailNotificationLog(log: EmailNotificationLog): Promise<string> {
   try {
     const docRef = await db.collection('notification_logs').add({
       ...log,
@@ -265,15 +247,16 @@ export async function getSyncStatus(sourceId: string): Promise<SyncStatus | null
  */
 export async function updateSyncStatus(status: SyncStatus): Promise<void> {
   try {
-    await db.collection('sync_status').doc(status.id).set({
-      ...status,
-      lastSyncTime: admin.firestore.Timestamp.fromDate(status.lastSyncTime),
-      nextSyncTime: admin.firestore.Timestamp.fromDate(status.nextSyncTime),
-    });
+    await db
+      .collection('sync_status')
+      .doc(status.id)
+      .set({
+        ...status,
+        lastSyncTime: admin.firestore.Timestamp.fromDate(status.lastSyncTime),
+        nextSyncTime: admin.firestore.Timestamp.fromDate(status.nextSyncTime),
+      });
 
-    functions.logger.info(
-      `[FIRESTORE] Updated sync status for source ${status.sourceName}`
-    );
+    functions.logger.info(`[FIRESTORE] Updated sync status for source ${status.sourceName}`);
   } catch (error) {
     functions.logger.error('[FIRESTORE] Error updating sync status:', error);
     throw error;

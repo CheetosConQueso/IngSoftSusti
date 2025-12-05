@@ -31,7 +31,7 @@ class MarketAnalyticsService {
       employmentTypeDistribution: this.getEmploymentTypeDistribution(jobs),
       totalJobs: jobs.length,
       jobsByLocation: this.getJobsByLocation(jobs),
-      averagePostingAgeInDays: this.calculateAveragePostingAge(jobs)
+      averagePostingAgeInDays: this.calculateAveragePostingAge(jobs),
     };
   }
 
@@ -41,12 +41,12 @@ class MarketAnalyticsService {
   private extractTopSkills(jobs: JobOffer[]): { skill: string; count: number }[] {
     const skillsMap = new Map<string, number>();
 
-    jobs.forEach(job => {
+    jobs.forEach((job) => {
       const skills = job.skills || [];
       const descriptionSkills = this.extractSkillsFromDescription(job.description || '');
-      
+
       const allSkills = [...skills, ...descriptionSkills];
-      allSkills.forEach(skill => {
+      allSkills.forEach((skill) => {
         const normalized = skill.toLowerCase().trim();
         skillsMap.set(normalized, (skillsMap.get(normalized) || 0) + 1);
       });
@@ -63,17 +63,46 @@ class MarketAnalyticsService {
    */
   private extractSkillsFromDescription(description: string): string[] {
     const commonSkills = [
-      'javascript', 'typescript', 'python', 'java', 'c++', 'react', 'angular', 'vue',
-      'node.js', 'express', 'mongodb', 'postgresql', 'sql', 'docker', 'kubernetes',
-      'aws', 'azure', 'gcp', 'git', 'rest api', 'graphql', 'html', 'css',
-      'bootstrap', 'tailwind', 'webpack', 'vite', 'testing', 'jest', 'cypress',
-      'agile', 'scrum', 'jira', 'linux', 'windows', 'macos'
+      'javascript',
+      'typescript',
+      'python',
+      'java',
+      'c++',
+      'react',
+      'angular',
+      'vue',
+      'node.js',
+      'express',
+      'mongodb',
+      'postgresql',
+      'sql',
+      'docker',
+      'kubernetes',
+      'aws',
+      'azure',
+      'gcp',
+      'git',
+      'rest api',
+      'graphql',
+      'html',
+      'css',
+      'bootstrap',
+      'tailwind',
+      'webpack',
+      'vite',
+      'testing',
+      'jest',
+      'cypress',
+      'agile',
+      'scrum',
+      'jira',
+      'linux',
+      'windows',
+      'macos',
     ];
 
     const lowerDesc = description.toLowerCase();
-    return commonSkills.filter(skill =>
-      lowerDesc.includes(skill.toLowerCase())
-    );
+    return commonSkills.filter((skill) => lowerDesc.includes(skill.toLowerCase()));
   }
 
   /**
@@ -81,8 +110,8 @@ class MarketAnalyticsService {
    */
   private calculateAverageSalary(jobs: JobOffer[]): number {
     const salaries: number[] = jobs
-      .map(job => this.extractSalaryNumber(job.salary))
-      .filter(s => s > 0);
+      .map((job) => this.extractSalaryNumber(job.salary))
+      .filter((s) => s > 0);
 
     if (salaries.length === 0) return 0;
     return Math.round(salaries.reduce((a, b) => a + b, 0) / salaries.length);
@@ -112,15 +141,13 @@ class MarketAnalyticsService {
    * Calcula rango de salarios (mín - máx)
    */
   private calculateSalaryRange(jobs: JobOffer[]): { min: number; max: number } {
-    const salaries = jobs
-      .map(job => this.extractSalaryNumber(job.salary))
-      .filter(s => s > 0);
+    const salaries = jobs.map((job) => this.extractSalaryNumber(job.salary)).filter((s) => s > 0);
 
     if (salaries.length === 0) return { min: 0, max: 0 };
 
     return {
       min: Math.min(...salaries),
-      max: Math.max(...salaries)
+      max: Math.max(...salaries),
     };
   }
 
@@ -130,7 +157,7 @@ class MarketAnalyticsService {
   private getTopCompanies(jobs: JobOffer[]): { company: string; count: number }[] {
     const companiesMap = new Map<string, number>();
 
-    jobs.forEach(job => {
+    jobs.forEach((job) => {
       const company = job.company || job.companyName || 'Unknown';
       companiesMap.set(company, (companiesMap.get(company) || 0) + 1);
     });
@@ -148,12 +175,12 @@ class MarketAnalyticsService {
     const distribution: Record<string, number> = {
       'Tiempo Completo': 0,
       'Medio Tiempo': 0,
-      'Contrato': 0,
-      'Freelance': 0,
-      'Indefinido': 0
+      Contrato: 0,
+      Freelance: 0,
+      Indefinido: 0,
     };
 
-    jobs.forEach(job => {
+    jobs.forEach((job) => {
       const type = job.employmentType || job.contractType || 'Indefinido';
       const normalized = this.normalizeEmploymentType(type);
       distribution[normalized] = (distribution[normalized] || 0) + 1;
@@ -167,11 +194,19 @@ class MarketAnalyticsService {
    */
   private normalizeEmploymentType(type: string): string {
     const normalized = type.toLowerCase();
-    
-    if (normalized.includes('tiempo completo') || normalized.includes('full time') || normalized.includes('fulltime')) {
+
+    if (
+      normalized.includes('tiempo completo') ||
+      normalized.includes('full time') ||
+      normalized.includes('fulltime')
+    ) {
       return 'Tiempo Completo';
     }
-    if (normalized.includes('medio tiempo') || normalized.includes('part time') || normalized.includes('parttime')) {
+    if (
+      normalized.includes('medio tiempo') ||
+      normalized.includes('part time') ||
+      normalized.includes('parttime')
+    ) {
       return 'Medio Tiempo';
     }
     if (normalized.includes('contrato') || normalized.includes('contract')) {
@@ -180,7 +215,7 @@ class MarketAnalyticsService {
     if (normalized.includes('freelance')) {
       return 'Freelance';
     }
-    
+
     return 'Indefinido';
   }
 
@@ -190,7 +225,7 @@ class MarketAnalyticsService {
   private getJobsByLocation(jobs: JobOffer[]): { location: string; count: number }[] {
     const locationsMap = new Map<string, number>();
 
-    jobs.forEach(job => {
+    jobs.forEach((job) => {
       const location = job.location || 'Sin ubicación';
       locationsMap.set(location, (locationsMap.get(location) || 0) + 1);
     });
@@ -207,8 +242,8 @@ class MarketAnalyticsService {
   private calculateAveragePostingAge(jobs: JobOffer[]): number {
     const now = new Date();
     const ages = jobs
-      .filter(job => job.postedDate)
-      .map(job => {
+      .filter((job) => job.postedDate)
+      .map((job) => {
         const posted = new Date(job.postedDate);
         return Math.floor((now.getTime() - posted.getTime()) / (1000 * 60 * 60 * 24));
       });
@@ -229,7 +264,7 @@ class MarketAnalyticsService {
       employmentTypeDistribution: {},
       totalJobs: 0,
       jobsByLocation: [],
-      averagePostingAgeInDays: 0
+      averagePostingAgeInDays: 0,
     };
   }
 
@@ -238,10 +273,10 @@ class MarketAnalyticsService {
    */
   generateMarketSummary(analytics: MarketAnalytics): string {
     const lines: string[] = [];
-    
+
     if (analytics.totalJobs > 0) {
       lines.push(`📊 ${analytics.totalJobs} ofertas analizadas`);
-      
+
       if (analytics.topSkills.length > 0) {
         const topSkill = analytics.topSkills[0];
         lines.push(`📈 Skill más demandado: ${topSkill.skill} (${topSkill.count} ofertas)`);

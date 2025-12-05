@@ -1,7 +1,14 @@
 /**
  * Servicio para almacenar y recuperar datos de Firestore
  */
-import { RawJob, CleanJob, MatchedJob, UserPreferencesDoc, EmailNotificationLog, SyncStatus } from '../utils/types';
+import {
+  RawJob,
+  CleanJob,
+  MatchedJob,
+  UserPreferencesDoc,
+  EmailNotificationLog,
+  SyncStatus,
+} from '../utils/types';
 /**
  * Guarda empleos crudos en Firestore
  */
@@ -21,7 +28,10 @@ export declare function getValidCleanJobs(pageSize?: number): Promise<CleanJob[]
 /**
  * Obtiene empleos personalizados para un usuario
  */
-export declare function getMatchedJobsForUser(userId: string, pageSize?: number): Promise<MatchedJob[]>;
+export declare function getMatchedJobsForUser(
+  userId: string,
+  pageSize?: number
+): Promise<MatchedJob[]>;
 /**
  * Guarda preferencias de usuario
  */

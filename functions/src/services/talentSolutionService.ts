@@ -60,10 +60,14 @@ export class TalentSolutionService {
         },
         jobQuery: {
           query: params.query || '',
-          locationFilters: params.location ? [{
-            address: params.location,
-            distanceInMiles: 50,
-          }] : [],
+          locationFilters: params.location
+            ? [
+                {
+                  address: params.location,
+                  distanceInMiles: 50,
+                },
+              ]
+            : [],
         },
         pageSize: params.pageSize || 50,
       };
@@ -93,10 +97,12 @@ export class TalentSolutionService {
       company: job.job?.companyName || 'Empresa no especificada',
       location: this.extractLocation(job.job?.locations) || 'No especificada',
       description: job.job?.description?.substring(0, 2000),
-      salaryMin: job.job?.compensation?.entries?.[0]?.amount?.currencyCode ? 
-        parseInt(job.job.compensation.entries[0].amount.amount) : undefined,
-      salaryMax: job.job?.compensation?.entries?.[0]?.maxAmount ? 
-        parseInt(job.job.compensation.entries[0].maxAmount) : undefined,
+      salaryMin: job.job?.compensation?.entries?.[0]?.amount?.currencyCode
+        ? parseInt(job.job.compensation.entries[0].amount.amount)
+        : undefined,
+      salaryMax: job.job?.compensation?.entries?.[0]?.maxAmount
+        ? parseInt(job.job.compensation.entries[0].maxAmount)
+        : undefined,
       salaryCurrency: job.job?.compensation?.entries?.[0]?.amount?.currencyCode || 'USD',
       employmentType: this.mapEmploymentType(job.job?.employmentTypes?.[0]),
       skills: job.job?.skillTypes?.map((s: any) => s.name) || [],
@@ -123,11 +129,11 @@ export class TalentSolutionService {
    */
   private mapEmploymentType(type: string): RawJob['employmentType'] {
     const mapping: Record<string, RawJob['employmentType']> = {
-      'FULL_TIME': 'full-time',
-      'PART_TIME': 'part-time',
-      'CONTRACT': 'contract',
-      'TEMPORARY': 'temporary',
-      'INTERN': 'internship',
+      FULL_TIME: 'full-time',
+      PART_TIME: 'part-time',
+      CONTRACT: 'contract',
+      TEMPORARY: 'temporary',
+      INTERN: 'internship',
     };
     return mapping[type?.toUpperCase()] || undefined;
   }

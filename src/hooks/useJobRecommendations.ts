@@ -52,7 +52,7 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
 
       try {
         // Convertir a formato genérico si es necesario
-        const jobsForMatching = allJobs.map(job => ({
+        const jobsForMatching = allJobs.map((job) => ({
           id: job.id,
           title: job.title,
           company: job.company,
@@ -60,7 +60,7 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
           salary: job.salary,
           description: job.description,
           skills: job.skills || [],
-          employmentType: job.employmentType
+          employmentType: job.employmentType,
         }));
 
         const result = await jobStorageService.getRecentJobsForNotification(
@@ -70,8 +70,9 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
         );
 
         // Mapear resultados de vuelta al tipo original
-        const recommendedIds = new Set(result.jobs.map(j => j.id));
-        const filteredAndSorted = allJobs.filter(job => recommendedIds.has(job.id))
+        const recommendedIds = new Set(result.jobs.map((j) => j.id));
+        const filteredAndSorted = allJobs
+          .filter((job) => recommendedIds.has(job.id))
           .sort((a, b) => (result.scores[b.id] || 0) - (result.scores[a.id] || 0));
 
         setRecommendedJobs(filteredAndSorted);
@@ -97,6 +98,6 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
     scores,
     loading,
     error,
-    matchPercentage
+    matchPercentage,
   };
 };

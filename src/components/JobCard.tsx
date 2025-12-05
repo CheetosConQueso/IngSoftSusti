@@ -14,10 +14,8 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
 
   let tagColor = 'bg-gray-100 text-gray-700';
   if (job.contractType === 'Full-time') tagColor = 'bg-blue-100 text-blue-700';
-  else if (job.contractType === 'Contract')
-    tagColor = 'bg-green-100 text-green-700';
-  else if (job.contractType === 'Internship')
-    tagColor = 'bg-orange-100 text-orange-700';
+  else if (job.contractType === 'Contract') tagColor = 'bg-green-100 text-green-700';
+  else if (job.contractType === 'Internship') tagColor = 'bg-orange-100 text-orange-700';
 
   const formatSalary = (min: number, max: number) => {
     const format = (n: number) =>
@@ -40,9 +38,7 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
       onClick={() => console.log(`Navegar a detalles de: ${job.title}`)}
     >
       <div className="flex justify-between items-start mb-3">
-        <h3 className="text-xl font-extrabold text-gray-900 leading-snug">
-          {job.title}
-        </h3>
+        <h3 className="text-xl font-extrabold text-gray-900 leading-snug">{job.title}</h3>
         <button
           className={`p-2 rounded-full transition-colors shrink-0 ${
             isCurrentlySaved
@@ -50,21 +46,13 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
               : 'text-gray-400 hover:text-red-500 hover:bg-gray-50'
           }`}
           onClick={handleSaveToggle}
-          aria-label={
-            isCurrentlySaved ? 'Eliminar de Guardados' : 'Guardar Empleo'
-          }
+          aria-label={isCurrentlySaved ? 'Eliminar de Guardados' : 'Guardar Empleo'}
         >
-          <Bookmark
-            size={20}
-            fill={isCurrentlySaved ? 'currentColor' : 'none'}
-            strokeWidth={2.5}
-          />
+          <Bookmark size={20} fill={isCurrentlySaved ? 'currentColor' : 'none'} strokeWidth={2.5} />
         </button>
       </div>
 
-      <p className="text-blue-600 font-medium mb-3 hover:underline">
-        {job.companyName}
-      </p>
+      <p className="text-blue-600 font-medium mb-3 hover:underline">{job.companyName}</p>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500 mb-4 border-b pb-4 border-gray-100">
         <span className="flex items-center">
@@ -75,9 +63,7 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
           <DollarSign size={16} className="mr-1 text-gray-400" />
           {formatSalary(job.salaryMin, job.salaryMax)}
         </span>
-        <span
-          className={`text-xs font-bold px-3 py-1 rounded-full ${tagColor}`}
-        >
+        <span className={`text-xs font-bold px-3 py-1 rounded-full ${tagColor}`}>
           {job.contractType}
         </span>
         {job.postedAt && (
@@ -87,16 +73,11 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
         )}
       </div>
 
-      <p className="text-gray-700 text-sm line-clamp-3 mb-4 flex-1">
-        {job.description}
-      </p>
+      <p className="text-gray-700 text-sm line-clamp-3 mb-4 flex-1">{job.description}</p>
 
       <div className="flex flex-wrap gap-2 pt-2">
         {job.tags.slice(0, 3).map((tag, index) => (
-          <span
-            key={index}
-            className="text-xs text-gray-500 bg-gray-100 px-3 py-1 rounded-full"
-          >
+          <span key={index} className="text-xs text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
             {tag}
           </span>
         ))}

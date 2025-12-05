@@ -7,7 +7,7 @@ import {
   DollarSign,
   MapPin,
   Award,
-  Download
+  Download,
 } from 'lucide-react';
 import { JobOffer } from '@/types';
 import marketAnalyticsService, { MarketAnalytics } from '@/services/marketAnalyticsService';
@@ -22,11 +22,13 @@ interface ReportsScreenProps {
  */
 const ReportsScreen: React.FC<ReportsScreenProps> = ({
   jobs = [],
-  userEmail = 'user@example.com'
+  userEmail = 'user@example.com',
 }) => {
   const [analytics, setAnalytics] = useState<MarketAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedTab, setSelectedTab] = useState<'overview' | 'skills' | 'companies' | 'locations'>('overview');
+  const [selectedTab, setSelectedTab] = useState<'overview' | 'skills' | 'companies' | 'locations'>(
+    'overview'
+  );
 
   useEffect(() => {
     // Simula carga de análisis
@@ -110,8 +112,8 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
             { id: 'overview', label: '📈 Resumen General' },
             { id: 'skills', label: '💡 Top Skills' },
             { id: 'companies', label: '🏢 Empresas' },
-            { id: 'locations', label: '📍 Ubicaciones' }
-          ].map(tab => (
+            { id: 'locations', label: '📍 Ubicaciones' },
+          ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setSelectedTab(tab.id as any)}
@@ -171,7 +173,9 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                     <div key={type}>
                       <div className="flex justify-between mb-1">
                         <span className="text-sm font-medium text-gray-700">{type}</span>
-                        <span className="text-sm text-gray-600">{count} ({Math.round((count / analytics.totalJobs) * 100)}%)</span>
+                        <span className="text-sm text-gray-600">
+                          {count} ({Math.round((count / analytics.totalJobs) * 100)}%)
+                        </span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
@@ -199,13 +203,17 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                       </span>
                       <span className="font-medium text-gray-900 capitalize">{skill.skill}</span>
                     </div>
-                    <span className="text-sm font-semibold text-blue-600">{skill.count} ofertas</span>
+                    <span className="text-sm font-semibold text-blue-600">
+                      {skill.count} ofertas
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-3">
                     <div
                       className="bg-gradient-to-r from-blue-500 to-indigo-500 h-3 rounded-full transition-all"
                       style={{
-                        width: `${(skill.count / Math.max(...analytics.topSkills.map(s => s.count))) * 100}%`
+                        width: `${
+                          (skill.count / Math.max(...analytics.topSkills.map((s) => s.count))) * 100
+                        }%`,
                       }}
                     ></div>
                   </div>
@@ -237,7 +245,11 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                         <div
                           className="bg-blue-600 h-2 rounded-full"
                           style={{
-                            width: `${(company.count / Math.max(...analytics.topCompanies.map(c => c.count))) * 100}%`
+                            width: `${
+                              (company.count /
+                                Math.max(...analytics.topCompanies.map((c) => c.count))) *
+                              100
+                            }%`,
                           }}
                         ></div>
                       </div>
@@ -263,13 +275,19 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                       <span className="text-2xl">📍</span>
                       <span className="font-medium text-gray-900">{location.location}</span>
                     </div>
-                    <span className="text-sm font-semibold text-blue-600">{location.count} ofertas</span>
+                    <span className="text-sm font-semibold text-blue-600">
+                      {location.count} ofertas
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-2">
                     <div
                       className="bg-green-500 h-2 rounded-full transition-all"
                       style={{
-                        width: `${(location.count / Math.max(...analytics.jobsByLocation.map(l => l.count))) * 100}%`
+                        width: `${
+                          (location.count /
+                            Math.max(...analytics.jobsByLocation.map((l) => l.count))) *
+                          100
+                        }%`,
                       }}
                     ></div>
                   </div>

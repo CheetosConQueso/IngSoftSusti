@@ -146,8 +146,6 @@ export class JobValidationService {
    * Filtra solo los trabajos válidos
    */
   static filterValidJobs(cleanJobs: CleanJob[]): CleanJob[] {
-    return cleanJobs.filter(
-      (job) => job.isValid && !job.isExpired && job.isWebsiteAvailable
-    );
+    return cleanJobs.filter((job) => job.isValid && !job.isExpired && job.isWebsiteAvailable);
   }
 }

@@ -12,7 +12,7 @@ import {
   LogOut,
   Plus,
   X,
-  Camera
+  Camera,
 } from 'lucide-react';
 
 import { useJobs } from '@/context/JobContext';
@@ -25,7 +25,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
   const { studentProfile, updateStudentProfile } = useJobs();
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<'personal' | 'skills' | 'documents'>('personal');
-  
+
   // Formulario de información personal
   const [profile, setProfile] = useState({
     fullName: 'Usuario',
@@ -33,20 +33,20 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
     phone: '',
     location: '',
     bio: '',
-    profileImage: 'https://api.dicebear.com/7.x/avataaars/svg?seed=usuario'
+    profileImage: 'https://api.dicebear.com/7.x/avataaars/svg?seed=usuario',
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (studentProfile) {
-      setProfile(prev => ({
+      setProfile((prev) => ({
         fullName: studentProfile.name || prev.fullName,
-        email: (typeof studentProfile?.uid === 'string' ? `${studentProfile.uid}@local` : prev.email),
+        email: typeof studentProfile?.uid === 'string' ? `${studentProfile.uid}@local` : prev.email,
         phone: prev.phone,
         location: prev.headline || prev.location,
         bio: studentProfile.headline || prev.bio,
-        profileImage: prev.profileImage
+        profileImage: prev.profileImage,
       }));
     }
   }, [studentProfile]);
@@ -55,7 +55,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
     { id: 1, name: 'React', level: 'Avanzado' },
     { id: 2, name: 'TypeScript', level: 'Avanzado' },
     { id: 3, name: 'Node.js', level: 'Intermedio' },
-    { id: 4, name: 'PostgreSQL', level: 'Intermedio' }
+    { id: 4, name: 'PostgreSQL', level: 'Intermedio' },
   ]);
 
   const [newSkill, setNewSkill] = useState('');
@@ -63,7 +63,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
 
   const [documents, setDocuments] = useState([
     { id: 1, name: 'CV_Juan_Garcia.pdf', uploadedAt: '2024-01-15', size: '245 KB' },
-    { id: 2, name: 'Certificado_React.pdf', uploadedAt: '2024-01-10', size: '120 KB' }
+    { id: 2, name: 'Certificado_React.pdf', uploadedAt: '2024-01-10', size: '120 KB' },
   ]);
 
   const handleAddSkill = () => {
@@ -73,8 +73,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
         {
           id: Date.now(),
           name: newSkill,
-          level: newSkillLevel
-        }
+          level: newSkillLevel,
+        },
       ]);
       setNewSkill('');
       setNewSkillLevel('Intermedio');
@@ -82,20 +82,27 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
   };
 
   const handleRemoveSkill = (id: number) => {
-    setSkills(skills.filter(s => s.id !== id));
+    setSkills(skills.filter((s) => s.id !== id));
   };
 
   const handleSaveProfile = async () => {
     setSaving(true);
     try {
-      await updateStudentProfile({ name: profile.fullName, headline: profile.bio, skills: skills.map(s => s.name), cvUrl: studentProfile?.cvUrl || null } as any);
+      await updateStudentProfile({
+        name: profile.fullName,
+        headline: profile.bio,
+        skills: skills.map((s) => s.name),
+        cvUrl: studentProfile?.cvUrl || null,
+      } as any);
       setMessage('Perfil guardado correctamente');
       setIsEditing(false);
       setTimeout(() => setMessage(null), 2500);
     } catch (e) {
       console.error('Error saving profile', e);
       setMessage('Error guardando el perfil');
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleUploadDocument = () => {
@@ -104,7 +111,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
       id: Date.now(),
       name: `Documento_${new Date().toISOString().split('T')[0]}.pdf`,
       uploadedAt: new Date().toLocaleDateString('es-ES'),
-      size: '150 KB'
+      size: '150 KB',
     };
     setDocuments([...documents, newDoc]);
   };
@@ -155,8 +162,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
           {[
             { id: 'personal', label: '👤 Información Personal' },
             { id: 'skills', label: '💡 Habilidades' },
-            { id: 'documents', label: '📄 Documentos' }
-          ].map(tab => (
+            { id: 'documents', label: '📄 Documentos' },
+          ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
@@ -196,44 +203,38 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
                 <input
                   type="text"
                   value={profile.fullName}
-                  onChange={e => setProfile({ ...profile, fullName: e.target.value })}
+                  onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Email
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
                   <input
                     type="email"
                     value={profile.email}
-                    onChange={e => setProfile({ ...profile, email: e.target.value })}
+                    onChange={(e) => setProfile({ ...profile, email: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Teléfono
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
                   <input
                     type="tel"
                     value={profile.phone}
-                    onChange={e => setProfile({ ...profile, phone: e.target.value })}
+                    onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Ubicación
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
                 <input
                   type="text"
                   value={profile.location}
-                  onChange={e => setProfile({ ...profile, location: e.target.value })}
+                  onChange={(e) => setProfile({ ...profile, location: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -244,7 +245,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
                 </label>
                 <textarea
                   value={profile.bio}
-                  onChange={e => setProfile({ ...profile, bio: e.target.value })}
+                  onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
                   rows={4}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
@@ -301,7 +302,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
 
           {/* Skills List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-            {skills.map(skill => (
+            {skills.map((skill) => (
               <div
                 key={skill.id}
                 className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200"
@@ -328,12 +329,12 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
                 type="text"
                 placeholder="Nombre de la habilidad (ej: Python, AWS)"
                 value={newSkill}
-                onChange={e => setNewSkill(e.target.value)}
+                onChange={(e) => setNewSkill(e.target.value)}
                 className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <select
                 value={newSkillLevel}
-                onChange={e => setNewSkillLevel(e.target.value)}
+                onChange={(e) => setNewSkillLevel(e.target.value)}
                 className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option>Básico</option>
@@ -358,7 +359,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
 
           {documents.length > 0 ? (
             <div className="space-y-3 mb-6">
-              {documents.map(doc => (
+              {documents.map((doc) => (
                 <div
                   key={doc.id}
                   className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200 hover:shadow-md transition-shadow"

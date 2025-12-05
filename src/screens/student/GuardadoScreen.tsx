@@ -4,7 +4,7 @@ import JobCard from '@/components/JobCard';
 
 const GuardadoScreen: React.FC = () => {
   const { savedJobs, jobs } = useJobs();
-  const savedList = savedJobs.map(id => jobs.find(j => j.id === id)).filter(Boolean) as any[];
+  const savedList = savedJobs.map((id) => jobs.find((j) => j.id === id)).filter(Boolean) as any[];
 
   return (
     <div className="p-6">
@@ -13,10 +13,14 @@ const GuardadoScreen: React.FC = () => {
         <p className="text-sm text-gray-600">{savedList.length} guardados</p>
       </div>
       {savedList.length === 0 ? (
-        <div className="text-gray-600">No hay ofertas guardadas. Guarda una oferta desde la lista para verla aquí.</div>
+        <div className="text-gray-600">
+          No hay ofertas guardadas. Guarda una oferta desde la lista para verla aquí.
+        </div>
       ) : (
         <div className="space-y-4">
-          {savedList.map(job => <JobCard key={job.id} job={job} />)}
+          {savedList.map((job) => (
+            <JobCard key={job.id} job={job} />
+          ))}
         </div>
       )}
     </div>

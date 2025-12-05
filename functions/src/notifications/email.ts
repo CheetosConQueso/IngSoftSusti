@@ -5,7 +5,12 @@
 
 import * as functions from 'firebase-functions';
 import { ResendService } from '../services/resendService';
-import { getValidCleanJobs, getMatchedJobsForUser, getUserPreferences, saveEmailNotificationLog } from '../services/firestoreService';
+import {
+  getValidCleanJobs,
+  getMatchedJobsForUser,
+  getUserPreferences,
+  saveEmailNotificationLog,
+} from '../services/firestoreService';
 import { JobMatchingService } from '../services/jobMatchingService';
 import * as admin from 'firebase-admin';
 
@@ -52,16 +57,8 @@ export const sendJobNotifications = functions.pubsub
           // Hace matching
           const matchedJobs = validJobs
             .map((job) => {
-              const { score, reasons } = JobMatchingService.calculateMatchScore(
-                job,
-                preferences
-              );
-              return JobMatchingService.createMatchedJob(
-                job,
-                userId,
-                score,
-                reasons
-              );
+              const { score, reasons } = JobMatchingService.calculateMatchScore(job, preferences);
+              return JobMatchingService.createMatchedJob(job, userId, score, reasons);
             })
             .filter((job) => job.matchScore >= 30); // Filtro mínimo de relevancia
 
@@ -110,10 +107,7 @@ export const sendJobNotifications = functions.pubsub
           }
         } catch (error) {
           errorCount++;
-          functions.logger.error(
-            `[EMAIL] Error processing user ${userDoc.id}:`,
-            error
-          );
+          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
         }
       }
 
@@ -171,9 +165,7 @@ export const sendWeeklyJobReport = functions.pubsub
 
           if (result.success) {
             sentCount++;
-            functions.logger.info(
-              `[EMAIL] Sent weekly report to user ${userId}`
-            );
+            functions.logger.info(`[EMAIL] Sent weekly report to user ${userId}`);
           } else {
             functions.logger.error(
               `[EMAIL] Failed to send weekly report to user ${userId}:`,
@@ -181,10 +173,7 @@ export const sendWeeklyJobReport = functions.pubsub
             );
           }
         } catch (error) {
-          functions.logger.error(
-            `[EMAIL] Error processing user ${userDoc.id}:`,
-            error
-          );
+          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
         }
       }
 
@@ -241,9 +230,7 @@ export const sendMonthlyJobReport = functions.pubsub
 
           if (result.success) {
             sentCount++;
-            functions.logger.info(
-              `[EMAIL] Sent monthly report to user ${userId}`
-            );
+            functions.logger.info(`[EMAIL] Sent monthly report to user ${userId}`);
           } else {
             functions.logger.error(
               `[EMAIL] Failed to send monthly report to user ${userId}:`,
@@ -251,10 +238,7 @@ export const sendMonthlyJobReport = functions.pubsub
             );
           }
         } catch (error) {
-          functions.logger.error(
-            `[EMAIL] Error processing user ${userDoc.id}:`,
-            error
-          );
+          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
         }
       }
 

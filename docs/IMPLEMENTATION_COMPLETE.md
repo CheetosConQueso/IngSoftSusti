@@ -3,6 +3,7 @@
 ## ✅ Estado: LISTO PARA DESPLEGAR
 
 Se ha implementado completamente la integración real entre:
+
 - ✅ **Firebase** (Firestore, Authentication, Storage)
 - ✅ **Google Cloud Talent Solution API** (búsqueda de empleos)
 - ✅ **Resend** (envío de emails)
@@ -16,11 +17,13 @@ Se ha implementado completamente la integración real entre:
 #### Servicios Creados:
 
 **`talentSolutionService.ts`**
+
 - Búsqueda de empleos desde Google Cloud Talent Solution
 - Métodos: `searchJobs()`, `getJobDetails()`, `listAllJobs()`
 - Formatea y mapea resultados a nuestra estructura
 
 **`jobValidationService.ts`**
+
 - Valida empleos crudos
 - Verifica expiración de ofertas
 - Comprueba disponibilidad del sitio web
@@ -28,6 +31,7 @@ Se ha implementado completamente la integración real entre:
 - Métodos: `validateRawJob()`, `cleanJob()`, `filterValidJobs()`
 
 **`jobMatchingService.ts`**
+
 - Calcula score de relevancia (0-100) basado en:
   - Ubicación (20 pts)
   - Tipo de empleo (15 pts)
@@ -37,6 +41,7 @@ Se ha implementado completamente la integración real entre:
 - Ordena y filtra empleos personalizados por usuario
 
 **`resendService.ts`**
+
 - Envío de emails a través de Resend API
 - Dos tipos de notificaciones:
   - Notificaciones de ofertas (diarias/semanales/mensuales)
@@ -45,6 +50,7 @@ Se ha implementado completamente la integración real entre:
 - Soporte para formato summary/detailed
 
 **`firestoreService.ts`**
+
 - CRUD para todas las colecciones de Firestore
 - Gestión de empleos: raw, clean, matched
 - Gestión de preferencias de usuario
@@ -54,6 +60,7 @@ Se ha implementado completamente la integración real entre:
 #### APIs HTTP Disponibles:
 
 **`POST /syncJobsFromTalentSolution`**
+
 ```json
 {
   "query": "software engineer",
@@ -61,7 +68,9 @@ Se ha implementado completamente la integración real entre:
   "pageSize": 50
 }
 ```
+
 Respuesta:
+
 ```json
 {
   "success": true,
@@ -75,17 +84,20 @@ Respuesta:
 ```
 
 **`GET /getSyncStatus`**
+
 - Obtiene el estado operacional del servicio
 
 #### Funciones Programadas:
 
 **`sendJobNotifications`** - Cada 6 horas
+
 - Envía notificaciones personalizadas a usuarios
 - Respeta su frecuencia de email (daily/weekly/monthly)
 - Máximo de ofertas configurable
 - Formato personalizado
 
 **`sendWeeklyJobReport`** - Cada lunes a las 9 AM
+
 - Reporte con estadísticas de la semana
 - Total de ofertas encontradas
 - Salario promedio
@@ -93,6 +105,7 @@ Respuesta:
 - Top 10 ofertas destacadas
 
 **`sendMonthlyJobReport`** - 1° de mes a las 9 AM
+
 - Reporte mensual con análisis completo
 
 ---
@@ -101,21 +114,22 @@ Respuesta:
 
 #### Colecciones Creadas:
 
-| Colección | Propósito | Documentos |
-|-----------|-----------|-----------|
-| `jobs_raw` | Empleos sin procesar | {id, sourceId, externalId, title, company, location, ...} |
-| `jobs_clean` | Empleos validados | {+ isValid, validatedAt, isExpired, isWebsiteAvailable} |
-| `jobs_matched` | Empleos personalizados | {+ userId, matchScore, matchReasons} |
-| `user_preferences` | Preferencias de búsqueda | {userId, keywords, locations, jobTypes, minSalary, ...} |
-| `notification_logs` | Historial de emails | {userId, jobIds, sentAt, status, resendMessageId} |
-| `users` | Perfil de usuarios | {uid, email, displayName, role, ...} |
-| `sync_status` | Estado de sincronización | {sourceId, lastSyncTime, status, jobsFound} |
+| Colección           | Propósito                | Documentos                                                |
+| ------------------- | ------------------------ | --------------------------------------------------------- |
+| `jobs_raw`          | Empleos sin procesar     | {id, sourceId, externalId, title, company, location, ...} |
+| `jobs_clean`        | Empleos validados        | {+ isValid, validatedAt, isExpired, isWebsiteAvailable}   |
+| `jobs_matched`      | Empleos personalizados   | {+ userId, matchScore, matchReasons}                      |
+| `user_preferences`  | Preferencias de búsqueda | {userId, keywords, locations, jobTypes, minSalary, ...}   |
+| `notification_logs` | Historial de emails      | {userId, jobIds, sentAt, status, resendMessageId}         |
+| `users`             | Perfil de usuarios       | {uid, email, displayName, role, ...}                      |
+| `sync_status`       | Estado de sincronización | {sourceId, lastSyncTime, status, jobsFound}               |
 
 ---
 
 ### 3. **Configuración de Variables de Entorno**
 
 **`.env.local` (Frontend)**
+
 ```env
 VITE_FIREBASE_API_KEY=AIzaSyAkJi-L2zJvVGLQNk8LqL8_YEZ7_KXv8Zs
 VITE_FIREBASE_AUTH_DOMAIN=chapatuchamba-cdd3a.firebaseapp.com
@@ -128,6 +142,7 @@ VITE_RESEND_SENDER=noreply@chapatuchamba.com
 ```
 
 **`functions/.env` (Cloud Functions)**
+
 ```env
 RESEND_API_KEY=re_ABZCSZ5w_EQ2shfJ7h8Vpvt64Sja6wQma
 ```
@@ -216,6 +231,7 @@ RESEND_API_KEY=re_ABZCSZ5w_EQ2shfJ7h8Vpvt64Sja6wQma
 ## 🚀 Próximos Pasos Para Desplegar
 
 ### 1. **Instalar dependencias**
+
 ```bash
 cd functions
 npm install
@@ -223,21 +239,25 @@ npm run build
 ```
 
 ### 2. **Configurar variables en Firebase Console**
+
 ```bash
 firebase functions:config:set resend.api_key="tu_api_key"
 ```
 
 ### 3. **Desplegar Cloud Functions**
+
 ```bash
 firebase deploy --only functions
 ```
 
 ### 4. **Verificar en Firebase Console**
+
 - Ve a Cloud Functions
 - Verifica que aparezcan todas las funciones
 - Revisa los logs
 
 ### 5. **Probar manualmente**
+
 ```bash
 # Sincronizar empleos
 curl -X POST https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/syncJobsFromTalentSolution \
@@ -253,6 +273,7 @@ curl https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/getSyncStatus
 ## 📋 Archivos Creados/Modificados
 
 ### Cloud Functions
+
 - ✅ `functions/src/core/firebase.ts` - Inicialización de Admin SDK
 - ✅ `functions/src/services/talentSolutionService.ts`
 - ✅ `functions/src/services/jobValidationService.ts`
@@ -268,10 +289,12 @@ curl https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/getSyncStatus
 - ✅ `functions/.env` - Variables de entorno
 
 ### Frontend
+
 - ✅ `.env.local` - Credenciales de Firebase y Resend
 - ✅ `src/firebase/firebase.ts` - Configuración actualizada
 
 ### Documentación
+
 - ✅ `functions/SETUP.md` - Guía completa de setup
 
 ---
@@ -289,15 +312,15 @@ curl https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/getSyncStatus
 
 ## 📊 Características Clave
 
-| Característica | Estado | Detalles |
-|---|---|---|
-| Búsqueda de empleos | ✅ | Google Cloud Talent Solution API |
-| Validación automática | ✅ | Expiración, disponibilidad web, campos |
-| Matching personalizado | ✅ | Score 0-100 basado en 5 criterios |
-| Notificaciones por email | ✅ | Resend API con HTML templates |
-| Reportes automáticos | ✅ | Semanales y mensuales |
-| Logging completo | ✅ | Firebase Cloud Logging |
-| Timestamps automáticos | ✅ | Firestore Timestamps |
+| Característica           | Estado | Detalles                               |
+| ------------------------ | ------ | -------------------------------------- |
+| Búsqueda de empleos      | ✅     | Google Cloud Talent Solution API       |
+| Validación automática    | ✅     | Expiración, disponibilidad web, campos |
+| Matching personalizado   | ✅     | Score 0-100 basado en 5 criterios      |
+| Notificaciones por email | ✅     | Resend API con HTML templates          |
+| Reportes automáticos     | ✅     | Semanales y mensuales                  |
+| Logging completo         | ✅     | Firebase Cloud Logging                 |
+| Timestamps automáticos   | ✅     | Firestore Timestamps                   |
 
 ---
 
@@ -318,6 +341,7 @@ curl https://us-central1-chapatuchamba-cdd3a.cloudfunctions.net/getSyncStatus
 Referencia completa en: `functions/SETUP.md`
 
 Problemas comunes:
+
 1. **"Service account not found"** → Verifica que el JSON esté en `functions/`
 2. **"API not enabled"** → Habilita Talent Solution API en Google Cloud
 3. **"Permission denied"** → Verifica roles del service account
@@ -328,6 +352,7 @@ Problemas comunes:
 ## ✨ Resumen Final
 
 Se ha implementado un sistema **completamente funcional** de:
+
 - ✅ Búsqueda automática de empleos desde Google
 - ✅ Validación y filtrado de ofertas
 - ✅ Personalización según preferencias del usuario
@@ -336,4 +361,3 @@ Se ha implementado un sistema **completamente funcional** de:
 - ✅ Logging y monitoreo completo
 
 **Estado**: Listo para desplegar a producción 🚀
-

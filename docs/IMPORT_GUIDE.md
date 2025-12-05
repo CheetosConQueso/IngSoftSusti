@@ -7,12 +7,14 @@ Todos los imports deben usar el prefijo `@/` para acceso absoluto desde la carpe
 ### Ejemplos de Uso
 
 #### 1. Tipos
+
 ```typescript
 import { UserSession, JobOffer } from '@/types';
 import { Role } from '@/types';
 ```
 
 #### 2. Componentes
+
 ```typescript
 import Button from '@/components/Button';
 import JobCard from '@/components/JobCard';
@@ -20,6 +22,7 @@ import { Modal } from '@/components/Modal';
 ```
 
 #### 3. Pantallas
+
 ```typescript
 import StudentHome from '@/screens/student/StudentHome';
 import LoginScreen from '@/screens/auth/LoginScreen';
@@ -27,39 +30,46 @@ import AdminDashboard from '@/screens/admin/AdminDashboard';
 ```
 
 #### 4. Servicios
+
 ```typescript
 import jobSearchService from '@/services/jobSearchService';
 import emailNotificationService from '@/services/emailNotificationService';
 ```
 
 #### 5. Context
+
 ```typescript
 import { useJobs } from '@/context/JobContext';
 ```
 
 #### 6. Firebase
+
 ```typescript
 import { useFirebaseAuth } from '@/firebase/firebase';
 import { db, auth, storage } from '@/firebase/firebase';
 ```
 
 #### 7. Configuración
+
 ```typescript
 import { JOB_TYPES, EXPERIENCE_LEVELS, MODALITIES } from '@/config/constants';
 import { FIREBASE_CONFIG, validateFirebaseConfig } from '@/config/env';
 ```
 
 #### 8. Datos
+
 ```typescript
 import { SEED_JOBS } from '@/data/seedData';
 ```
 
 #### 9. Hooks Personalizados
+
 ```typescript
 import { useJobRecommendations } from '@/hooks/useJobRecommendations';
 ```
 
 #### 10. Utilidades
+
 ```typescript
 // Agregar funciones utilitarias en src/utils/
 import { formatCurrency } from '@/utils/formatters';
@@ -69,6 +79,7 @@ import { parseJobDescription } from '@/utils/parsing';
 ## Definición de Alias en Configuración
 
 ### tsconfig.json
+
 ```json
 {
   "compilerOptions": {
@@ -91,6 +102,7 @@ import { parseJobDescription } from '@/utils/parsing';
 ```
 
 ### vite.config.ts
+
 ```typescript
 resolve: {
   alias: {
@@ -113,12 +125,14 @@ resolve: {
 ## Archivos Eliminados (Limpieza)
 
 ✅ **Archivos vacíos removidos:**
+
 - `config.ts` (raíz)
 - `email.ts` (raíz)
 - `jobs.ts` (raíz)
 - `index.ts` (raíz)
 
 ✅ **Archivos duplicados removidos:**
+
 - `firebase.ts` (raíz) → Usar `@/firebase/firebase.ts`
 - `constants.ts` (raíz) → Usar `@/config/constants.ts`
 
@@ -127,6 +141,7 @@ resolve: {
 Si encuentras imports antiguos en el proyecto:
 
 ### Antes (Incorrecto)
+
 ```typescript
 import { JOB_TYPES } from '../../constants';
 import { db } from '../firebase';
@@ -134,6 +149,7 @@ import Button from '../../components/Button';
 ```
 
 ### Después (Correcto)
+
 ```typescript
 import { JOB_TYPES } from '@/config/constants';
 import { db } from '@/firebase/firebase';
@@ -153,6 +169,7 @@ npm run dev
 ```
 
 Si hay errores de módulos no encontrados, asegúrate de:
+
 1. Usar `@/` en lugar de rutas relativas
 2. Verificar que el archivo existe en la carpeta esperada
 3. Revisar mayúsculas/minúsculas en los nombres

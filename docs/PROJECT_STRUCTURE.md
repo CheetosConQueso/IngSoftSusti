@@ -87,6 +87,7 @@ proyecto/
 ## ✅ Cambios Realizados
 
 ### 1. **Archivos Eliminados**
+
 - `config.ts` (raíz) - VACÍO ❌
 - `email.ts` (raíz) - VACÍO ❌
 - `jobs.ts` (raíz) - VACÍO ❌
@@ -95,15 +96,18 @@ proyecto/
 - `constants.ts` (raíz) - DUPLICADO ❌
 
 ### 2. **Nuevas Carpetas Creadas**
+
 - `src/config/` - Configuración centralizada
 - `src/utils/` - Funciones utilitarias
 
 ### 3. **Nuevos Archivos en src/config/**
+
 - `constants.ts` - Constantes consolidadas
 - `env.ts` - Variables de ambiente
 - `index.ts` - Exportador principal
 
 ### 4. **Alias de Importación Mejorados**
+
 ```typescript
 // ANTES (inconsistente)
 import { UserSession } from '../../types';
@@ -115,6 +119,7 @@ import JobCard from '@/components/JobCard';
 ```
 
 ### 5. **Archivos Actualizados**
+
 - `tsconfig.json` - Agregados 12 nuevos path aliases
 - `vite.config.ts` - Agregados 12 nuevos alias resolvers
 - `App.tsx` - Actualizado a alias @/
@@ -126,6 +131,7 @@ import JobCard from '@/components/JobCard';
 ## 📌 Convenciones de Importación
 
 ### ✅ CORRECTO
+
 ```typescript
 // Alias para directorios principales
 import { UserSession } from '@/types';
@@ -137,6 +143,7 @@ import { FIREBASE_CONFIG } from '@/config/env';
 ```
 
 ### ❌ EVITAR
+
 ```typescript
 // Rutas relativas innecesarias
 import { UserSession } from '../../types';
@@ -148,18 +155,18 @@ import { JOB_TYPES } from '@/constants';
 
 ## 🔄 Accesos a Directorios
 
-| Directorio | Acceso | Descripción |
-|-----------|--------|------------|
-| `src/config/` | `@/config` | Configuración centralizada |
-| `src/components/` | `@/components` | Componentes React |
-| `src/screens/` | `@/screens` | Pantallas/páginas |
-| `src/services/` | `@/services` | Servicios de negocio |
-| `src/firebase/` | `@/firebase` | Config Firebase |
-| `src/context/` | `@/context` | Context API |
-| `src/hooks/` | `@/hooks` | Custom hooks |
-| `src/data/` | `@/data` | Datos mock/seed |
-| `src/types.ts` | `@/types` | Tipos TypeScript |
-| `src/utils/` | `@/utils` | Funciones utilitarias |
+| Directorio        | Acceso         | Descripción                |
+| ----------------- | -------------- | -------------------------- |
+| `src/config/`     | `@/config`     | Configuración centralizada |
+| `src/components/` | `@/components` | Componentes React          |
+| `src/screens/`    | `@/screens`    | Pantallas/páginas          |
+| `src/services/`   | `@/services`   | Servicios de negocio       |
+| `src/firebase/`   | `@/firebase`   | Config Firebase            |
+| `src/context/`    | `@/context`    | Context API                |
+| `src/hooks/`      | `@/hooks`      | Custom hooks               |
+| `src/data/`       | `@/data`       | Datos mock/seed            |
+| `src/types.ts`    | `@/types`      | Tipos TypeScript           |
+| `src/utils/`      | `@/utils`      | Funciones utilitarias      |
 
 ## 📝 Notas Importantes
 

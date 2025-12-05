@@ -91,11 +91,7 @@ export class ResendService {
     format: 'summary' | 'detailed' = 'summary'
   ): Promise<SendEmailResult> {
     try {
-      const htmlContent = this.generateJobNotificationHtml(
-        jobs,
-        userName,
-        format
-      );
+      const htmlContent = this.generateJobNotificationHtml(jobs, userName, format);
 
       return await this.sendEmail({
         to: userEmail,
@@ -122,11 +118,7 @@ export class ResendService {
     period: 'weekly' | 'monthly' = 'weekly'
   ): Promise<SendEmailResult> {
     try {
-      const htmlContent = this.generateJobReportHtml(
-        jobs,
-        userName,
-        period
-      );
+      const htmlContent = this.generateJobReportHtml(jobs, userName, period);
 
       const periodLabel = period === 'weekly' ? 'Semanal' : 'Mensual';
 
@@ -153,9 +145,7 @@ export class ResendService {
     userName: string,
     format: 'summary' | 'detailed'
   ): string {
-    const jobsHtml = jobs
-      .map((job) => this.generateJobCardHtml(job, format))
-      .join('\n');
+    const jobsHtml = jobs.map((job) => this.generateJobCardHtml(job, format)).join('\n');
 
     return `
 <!DOCTYPE html>
@@ -181,7 +171,9 @@ export class ResendService {
   <div class="container">
     <div class="header">
       <h1>Hola ${userName}! 👋</h1>
-      <p>Hemos encontrado ${jobs.length} ${jobs.length === 1 ? 'nueva oportunidad' : 'nuevas oportunidades'} que se ajustan a tu perfil</p>
+      <p>Hemos encontrado ${jobs.length} ${
+      jobs.length === 1 ? 'nueva oportunidad' : 'nuevas oportunidades'
+    } que se ajustan a tu perfil</p>
     </div>
     
     <div class="jobs">
@@ -207,10 +199,11 @@ export class ResendService {
     period: 'weekly' | 'monthly'
   ): string {
     const periodLabel = period === 'weekly' ? 'Semanal' : 'Mensual';
-    const avgSalary = jobs.reduce((sum, job) => {
-      const salary = job.salaryMax || job.salaryMin || 0;
-      return sum + salary;
-    }, 0) / (jobs.length || 1);
+    const avgSalary =
+      jobs.reduce((sum, job) => {
+        const salary = job.salaryMax || job.salaryMin || 0;
+        return sum + salary;
+      }, 0) / (jobs.length || 1);
 
     const skillsCount: Record<string, number> = {};
     jobs.forEach((job) => {
@@ -267,11 +260,15 @@ export class ResendService {
       </div>
     </div>
     
-    ${topSkills ? `
+    ${
+      topSkills
+        ? `
     <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 20px 0;">
       <strong>Top Skills:</strong> ${topSkills}
     </div>
-    ` : ''}
+    `
+        : ''
+    }
     
     <h2>Ofertas Destacadas</h2>
     <div class="jobs">
@@ -294,12 +291,11 @@ export class ResendService {
   /**
    * Genera HTML para tarjeta de empleo
    */
-  private static generateJobCardHtml(
-    job: CleanJob,
-    format: 'summary' | 'detailed'
-  ): string {
+  private static generateJobCardHtml(job: CleanJob, format: 'summary' | 'detailed'): string {
     const salary = job.salaryMin
-      ? `$${job.salaryMin.toLocaleString()} - $${job.salaryMax?.toLocaleString() || 'No especificado'} ${job.salaryCurrency || 'USD'}`
+      ? `$${job.salaryMin.toLocaleString()} - $${
+          job.salaryMax?.toLocaleString() || 'No especificado'
+        } ${job.salaryCurrency || 'USD'}`
       : 'Salario no disponible';
 
     return `
@@ -308,8 +304,16 @@ export class ResendService {
   <div class="job-company">${job.company}</div>
   <div class="job-location">📍 ${job.location}</div>
   <div class="job-salary">💰 ${salary}</div>
-  ${job.employmentType ? `<div style="font-size: 12px; color: #666;">Tipo: ${job.employmentType}</div>` : ''}
-  ${format === 'detailed' && job.description ? `<div class="job-description">${job.description.substring(0, 300)}...</div>` : ''}
+  ${
+    job.employmentType
+      ? `<div style="font-size: 12px; color: #666;">Tipo: ${job.employmentType}</div>`
+      : ''
+  }
+  ${
+    format === 'detailed' && job.description
+      ? `<div class="job-description">${job.description.substring(0, 300)}...</div>`
+      : ''
+  }
   ${job.jobUrl ? `<a href="${job.jobUrl}" class="button" target="_blank">Ver oferta</a>` : ''}
 </div>
     `;

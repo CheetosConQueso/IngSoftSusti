@@ -28,24 +28,16 @@ export class JobMatchingService {
     }
 
     // 2. Coincidencia de tipo de empleo (15 puntos)
-    if (
-      job.employmentType &&
-      preferences.jobTypes.includes(job.employmentType)
-    ) {
+    if (job.employmentType && preferences.jobTypes.includes(job.employmentType)) {
       score += 15;
       reasons.push(`Tipo de empleo ${job.employmentType} coincide`);
     }
 
     // 3. Coincidencia de palabras clave (25 puntos)
-    const keywordMatches = this.matchKeywords(
-      job,
-      preferences.keywords
-    );
+    const keywordMatches = this.matchKeywords(job, preferences.keywords);
     if (keywordMatches > 0) {
       score += Math.min(25, keywordMatches * 5);
-      reasons.push(
-        `${keywordMatches} palabra(s) clave coinciden en el título o descripción`
-      );
+      reasons.push(`${keywordMatches} palabra(s) clave coinciden en el título o descripción`);
     }
 
     // 4. Coincidencia de habilidades (20 puntos)
@@ -79,9 +71,7 @@ export class JobMatchingService {
 
     // 7. Recencia del empleo (bonus si fue publicado recientemente)
     if (job.postedDate) {
-      const daysOld = Math.floor(
-        (Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
+      const daysOld = Math.floor((Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24));
       if (daysOld <= 7) {
         score += 5;
         reasons.push('Oferta publicada recientemente');
@@ -115,10 +105,7 @@ export class JobMatchingService {
   /**
    * Filtra empleos por score mínimo
    */
-  static filterByMinScore(
-    matchedJobs: MatchedJob[],
-    minScore: number = 30
-  ): MatchedJob[] {
+  static filterByMinScore(matchedJobs: MatchedJob[], minScore: number = 30): MatchedJob[] {
     return matchedJobs.filter((job) => job.matchScore >= minScore);
   }
 
@@ -132,14 +119,10 @@ export class JobMatchingService {
   /**
    * Verifica si la ubicación del empleo coincide con preferencias
    */
-  private static matchesLocation(
-    jobLocation: string,
-    preferredLocations: string[]
-  ): boolean {
+  private static matchesLocation(jobLocation: string, preferredLocations: string[]): boolean {
     const jobLoc = jobLocation.toLowerCase().trim();
-    return preferredLocations.some((pref) =>
-      jobLoc.includes(pref.toLowerCase()) ||
-      pref.toLowerCase().includes(jobLoc)
+    return preferredLocations.some(
+      (pref) => jobLoc.includes(pref.toLowerCase()) || pref.toLowerCase().includes(jobLoc)
     );
   }
 
@@ -147,11 +130,8 @@ export class JobMatchingService {
    * Cuenta coincidencias de palabras clave
    */
   private static matchKeywords(job: CleanJob, keywords: string[]): number {
-    const searchText = `${job.title} ${job.company} ${job.description || ''}`
-      .toLowerCase();
-    return keywords.filter((keyword) =>
-      searchText.includes(keyword.toLowerCase())
-    ).length;
+    const searchText = `${job.title} ${job.company} ${job.description || ''}`.toLowerCase();
+    return keywords.filter((keyword) => searchText.includes(keyword.toLowerCase())).length;
   }
 
   /**
@@ -170,16 +150,13 @@ export class JobMatchingService {
   /**
    * Verifica si el nivel de experiencia del empleo coincide con las preferencias
    */
-  private static matchesExperience(
-    description: string,
-    experienceLevel: string
-  ): boolean {
+  private static matchesExperience(description: string, experienceLevel: string): boolean {
     const desc = description.toLowerCase();
     const experienceKeywords: Record<string, string[]> = {
       'Sin experiencia': ['sin experiencia', 'junior', 'entry level', 'principiante'],
-      'Junior': ['junior', 'jr', 'entry level', '0-2 years', '1-2 años'],
-      'Mid': ['mid-level', 'mid level', '3-5 years', '2-5 años', 'experienced'],
-      'Senior': ['senior', 'sr', 'sr.', '5+ years', '5+ años', 'lead', 'expert'],
+      Junior: ['junior', 'jr', 'entry level', '0-2 years', '1-2 años'],
+      Mid: ['mid-level', 'mid level', '3-5 years', '2-5 años', 'experienced'],
+      Senior: ['senior', 'sr', 'sr.', '5+ years', '5+ años', 'lead', 'expert'],
     };
 
     const keywords = experienceKeywords[experienceLevel] || [];

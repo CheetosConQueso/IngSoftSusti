@@ -10,7 +10,7 @@ import {
   MessageSquare,
   ChevronDown,
   X,
-  Save
+  Save,
 } from 'lucide-react';
 
 interface JobPosting {
@@ -53,7 +53,7 @@ const RecruiterDashboard: React.FC = () => {
       postedDate: new Date('2024-01-15'),
       views: 145,
       applications: 12,
-      status: 'active'
+      status: 'active',
     },
     {
       id: '2',
@@ -66,8 +66,8 @@ const RecruiterDashboard: React.FC = () => {
       postedDate: new Date('2024-01-10'),
       views: 98,
       applications: 7,
-      status: 'active'
-    }
+      status: 'active',
+    },
   ]);
 
   const [applications, setApplications] = useState<Application[]>([
@@ -78,7 +78,7 @@ const RecruiterDashboard: React.FC = () => {
       candidateEmail: 'carlos@example.com',
       appliedDate: new Date('2024-01-20'),
       status: 'pending',
-      resume: 'CV_Carlos_Lopez.pdf'
+      resume: 'CV_Carlos_Lopez.pdf',
     },
     {
       id: 'app2',
@@ -87,8 +87,8 @@ const RecruiterDashboard: React.FC = () => {
       candidateEmail: 'maria@example.com',
       appliedDate: new Date('2024-01-18'),
       status: 'interview',
-      resume: 'CV_Maria_Garcia.pdf'
-    }
+      resume: 'CV_Maria_Garcia.pdf',
+    },
   ]);
 
   const [newJob, setNewJob] = useState({
@@ -97,7 +97,7 @@ const RecruiterDashboard: React.FC = () => {
     salaryMin: '',
     salaryMax: '',
     description: '',
-    requirements: ''
+    requirements: '',
   });
 
   const handleCreateJob = () => {
@@ -113,17 +113,17 @@ const RecruiterDashboard: React.FC = () => {
       location: newJob.location,
       salary: {
         min: parseInt(newJob.salaryMin) || 0,
-        max: parseInt(newJob.salaryMax) || 0
+        max: parseInt(newJob.salaryMax) || 0,
       },
       description: newJob.description,
       requirements: newJob.requirements
         .split(',')
-        .map(r => r.trim())
-        .filter(r => r),
+        .map((r) => r.trim())
+        .filter((r) => r),
       postedDate: new Date(),
       views: 0,
       applications: 0,
-      status: 'draft'
+      status: 'draft',
     };
 
     setJobs([...jobs, job]);
@@ -134,27 +134,23 @@ const RecruiterDashboard: React.FC = () => {
       salaryMin: '',
       salaryMax: '',
       description: '',
-      requirements: ''
+      requirements: '',
     });
   };
 
   const handleDeleteJob = (id: string) => {
-    setJobs(jobs.filter(j => j.id !== id));
+    setJobs(jobs.filter((j) => j.id !== id));
   };
 
   const handlePublishJob = (id: string) => {
-    setJobs(jobs.map(j =>
-      j.id === id ? { ...j, status: 'active' as const } : j
-    ));
+    setJobs(jobs.map((j) => (j.id === id ? { ...j, status: 'active' as const } : j)));
   };
 
   const handleUpdateApplicationStatus = (appId: string, status: Application['status']) => {
-    setApplications(applications.map(app =>
-      app.id === appId ? { ...app, status } : app
-    ));
+    setApplications(applications.map((app) => (app.id === appId ? { ...app, status } : app)));
   };
 
-  const activeJobCount = jobs.filter(j => j.status === 'active').length;
+  const activeJobCount = jobs.filter((j) => j.status === 'active').length;
   const totalApplications = applications.length;
   const totalViews = jobs.reduce((sum, j) => sum + j.views, 0);
 
@@ -199,7 +195,9 @@ const RecruiterDashboard: React.FC = () => {
         />
         <KPICard
           label="Tasa de Respuesta"
-          value={`${totalApplications > 0 ? Math.round((totalApplications / (totalViews || 1)) * 100) : 0}%`}
+          value={`${
+            totalApplications > 0 ? Math.round((totalApplications / (totalViews || 1)) * 100) : 0
+          }%`}
           icon={<TrendingUp className="text-orange-600" size={24} />}
           color="bg-orange-50 border-orange-200"
         />
@@ -211,8 +209,8 @@ const RecruiterDashboard: React.FC = () => {
           {[
             { id: 'overview', label: '📊 Resumen' },
             { id: 'jobs', label: '📋 Mis Ofertas' },
-            { id: 'applications', label: '👥 Aplicaciones' }
-          ].map(tab => (
+            { id: 'applications', label: '👥 Aplicaciones' },
+          ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
@@ -235,7 +233,7 @@ const RecruiterDashboard: React.FC = () => {
           <div className="bg-white border border-gray-200 rounded-lg p-6">
             <h3 className="text-lg font-bold mb-4">Ofertas Recientes</h3>
             <div className="space-y-3">
-              {jobs.slice(0, 3).map(job => (
+              {jobs.slice(0, 3).map((job) => (
                 <div
                   key={job.id}
                   className="p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
@@ -269,9 +267,9 @@ const RecruiterDashboard: React.FC = () => {
             <h3 className="text-lg font-bold mb-4">Aplicaciones Pendientes</h3>
             <div className="space-y-3">
               {applications
-                .filter(app => app.status === 'pending')
+                .filter((app) => app.status === 'pending')
                 .slice(0, 3)
-                .map(app => (
+                .map((app) => (
                   <div key={app.id} className="p-3 bg-blue-50 rounded-lg border border-blue-200">
                     <p className="font-semibold text-gray-900">{app.candidateName}</p>
                     <p className="text-sm text-gray-600">{app.candidateEmail}</p>
@@ -294,12 +292,17 @@ const RecruiterDashboard: React.FC = () => {
         <div className="bg-white border border-gray-200 rounded-lg p-6">
           <h3 className="text-lg font-bold mb-6">Mis Ofertas de Empleo</h3>
           <div className="space-y-4">
-            {jobs.map(job => (
-              <div key={job.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+            {jobs.map((job) => (
+              <div
+                key={job.id}
+                className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+              >
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <h4 className="text-lg font-bold text-gray-900">{job.title}</h4>
-                    <p className="text-sm text-gray-600">{job.location} • ${job.salary.min}-${job.salary.max}</p>
+                    <p className="text-sm text-gray-600">
+                      {job.location} • ${job.salary.min}-${job.salary.max}
+                    </p>
                   </div>
                   <span
                     className={`px-3 py-1 rounded-full text-sm font-semibold ${
@@ -331,7 +334,11 @@ const RecruiterDashboard: React.FC = () => {
                   </span>
                   <span className="flex items-center gap-1">
                     <MessageSquare size={16} />
-                    {applications.filter(a => a.jobId === job.id && a.status === 'pending').length} pendientes
+                    {
+                      applications.filter((a) => a.jobId === job.id && a.status === 'pending')
+                        .length
+                    }{' '}
+                    pendientes
                   </span>
                 </div>
 
@@ -377,7 +384,7 @@ const RecruiterDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {applications.map(app => (
+                {applications.map((app) => (
                   <tr key={app.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="py-3">
                       <div>
@@ -385,16 +392,16 @@ const RecruiterDashboard: React.FC = () => {
                         <p className="text-gray-600">{app.candidateEmail}</p>
                       </div>
                     </td>
-                    <td className="py-3">
-                      {jobs.find(j => j.id === app.jobId)?.title}
-                    </td>
+                    <td className="py-3">{jobs.find((j) => j.id === app.jobId)?.title}</td>
                     <td className="py-3 text-gray-600">
                       {app.appliedDate.toLocaleDateString('es-ES')}
                     </td>
                     <td className="py-3">
                       <select
                         value={app.status}
-                        onChange={e => handleUpdateApplicationStatus(app.id, e.target.value as any)}
+                        onChange={(e) =>
+                          handleUpdateApplicationStatus(app.id, e.target.value as any)
+                        }
                         className={`px-3 py-1 rounded text-sm font-semibold border-0 ${
                           app.status === 'pending'
                             ? 'bg-yellow-100 text-yellow-700'
@@ -447,7 +454,7 @@ const RecruiterDashboard: React.FC = () => {
                 <input
                   type="text"
                   value={newJob.title}
-                  onChange={e => setNewJob({ ...newJob, title: e.target.value })}
+                  onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                   placeholder="ej: Senior React Developer"
                 />
@@ -461,7 +468,7 @@ const RecruiterDashboard: React.FC = () => {
                   <input
                     type="text"
                     value={newJob.location}
-                    onChange={e => setNewJob({ ...newJob, location: e.target.value })}
+                    onChange={(e) => setNewJob({ ...newJob, location: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                     placeholder="ej: Madrid, Remoto"
                   />
@@ -474,7 +481,7 @@ const RecruiterDashboard: React.FC = () => {
                     <input
                       type="number"
                       value={newJob.salaryMin}
-                      onChange={e => setNewJob({ ...newJob, salaryMin: e.target.value })}
+                      onChange={(e) => setNewJob({ ...newJob, salaryMin: e.target.value })}
                       className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                       placeholder="Min"
                     />
@@ -482,7 +489,7 @@ const RecruiterDashboard: React.FC = () => {
                     <input
                       type="number"
                       value={newJob.salaryMax}
-                      onChange={e => setNewJob({ ...newJob, salaryMax: e.target.value })}
+                      onChange={(e) => setNewJob({ ...newJob, salaryMax: e.target.value })}
                       className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                       placeholder="Max"
                     />
@@ -496,7 +503,7 @@ const RecruiterDashboard: React.FC = () => {
                 </label>
                 <textarea
                   value={newJob.description}
-                  onChange={e => setNewJob({ ...newJob, description: e.target.value })}
+                  onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
                   rows={4}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                   placeholder="Describe el puesto, responsabilidades, etc."
@@ -510,7 +517,7 @@ const RecruiterDashboard: React.FC = () => {
                 <input
                   type="text"
                   value={newJob.requirements}
-                  onChange={e => setNewJob({ ...newJob, requirements: e.target.value })}
+                  onChange={(e) => setNewJob({ ...newJob, requirements: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                   placeholder="ej: React, TypeScript, 5+ años experiencia"
                 />

@@ -24,7 +24,9 @@ const Input: React.FC<InputProps> = ({ label, icon: Icon, className, id, ...prop
         )}
         <input
           id={inputId}
-          className={`w-full p-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all ${Icon ? 'pl-10' : 'pl-4'} ${className || ''}`}
+          className={`w-full p-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all ${
+            Icon ? 'pl-10' : 'pl-4'
+          } ${className || ''}`}
           {...props}
         />
       </div>

@@ -11,7 +11,7 @@ import {
   orderBy,
   limit,
   Timestamp,
-  QueryConstraint
+  QueryConstraint,
 } from 'firebase/firestore';
 import { db, collections } from '../firebase/firebase';
 import { JobListing } from './jobSearchService';
@@ -55,7 +55,7 @@ export class JobStorageService {
         job,
         savedAt: Timestamp.now(),
         notes,
-        applied: false
+        applied: false,
       });
       return docRef.id;
     } catch (error) {
@@ -69,7 +69,10 @@ export class JobStorageService {
    */
   async getSavedJobs(userId: string): Promise<SavedJob[]> {
     try {
-      if (!db) { console.warn('[FIREBASE] DB not initialized - getSavedJobs'); return []; }
+      if (!db) {
+        console.warn('[FIREBASE] DB not initialized - getSavedJobs');
+        return [];
+      }
       const q = query(
         collection(db, collections.SAVED_JOBS),
         where('userId', '==', userId),
@@ -77,9 +80,9 @@ export class JobStorageService {
       );
 
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({
+      return snapshot.docs.map((doc) => ({
         id: doc.id,
-        ...doc.data()
+        ...doc.data(),
       })) as SavedJob[];
     } catch (error) {
       console.error('Error obteniendo ofertas guardadas:', error);
@@ -92,7 +95,10 @@ export class JobStorageService {
    */
   async getSavedJob(savedJobId: string): Promise<SavedJob | null> {
     try {
-      if (!db) { console.warn('[FIREBASE] DB not initialized - getSavedJob'); return null; }
+      if (!db) {
+        console.warn('[FIREBASE] DB not initialized - getSavedJob');
+        return null;
+      }
       const docRef = doc(db, collections.SAVED_JOBS, savedJobId);
       const snapshot = await getDoc(docRef);
 
@@ -100,7 +106,7 @@ export class JobStorageService {
 
       return {
         id: snapshot.id,
-        ...snapshot.data()
+        ...snapshot.data(),
       } as SavedJob;
     } catch (error) {
       console.error('Error obteniendo oferta:', error);
@@ -130,7 +136,7 @@ export class JobStorageService {
       const docRef = doc(db, collections.SAVED_JOBS, savedJobId);
       await updateDoc(docRef, {
         applied: true,
-        appliedAt: Timestamp.now()
+        appliedAt: Timestamp.now(),
       });
     } catch (error) {
       console.error('Error marcando como aplicada:', error);
@@ -155,23 +161,26 @@ export class JobStorageService {
   /**
    * Guarda preferencias de búsqueda del usuario
    */
-  async saveUserPreferences(userId: string, preferences: Omit<UserPreferences, 'userId' | 'updatedAt'>): Promise<void> {
+  async saveUserPreferences(
+    userId: string,
+    preferences: Omit<UserPreferences, 'userId' | 'updatedAt'>
+  ): Promise<void> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
       const userPrefsDoc = doc(db, collections.USERS, userId);
       await updateDoc(userPrefsDoc, {
         preferences: {
           ...preferences,
-          updatedAt: Timestamp.now()
-        }
+          updatedAt: Timestamp.now(),
+        },
       }).catch(async () => {
         // Si el documento no existe, crear uno nuevo
         return await addDoc(collection(db, collections.USERS), {
           userId,
           preferences: {
             ...preferences,
-            updatedAt: Timestamp.now()
-          }
+            updatedAt: Timestamp.now(),
+          },
         });
       });
     } catch (error) {
@@ -185,7 +194,10 @@ export class JobStorageService {
    */
   async getUserPreferences(userId: string): Promise<UserPreferences | null> {
     try {
-      if (!db) { console.warn('[FIREBASE] DB not initialized - getUserPreferences'); return null; }
+      if (!db) {
+        console.warn('[FIREBASE] DB not initialized - getUserPreferences');
+        return null;
+      }
       const docRef = doc(db, collections.USERS, userId);
       const snapshot = await getDoc(docRef);
 
@@ -194,7 +206,7 @@ export class JobStorageService {
       const data = snapshot.data();
       return {
         userId,
-        ...data.preferences
+        ...data.preferences,
       } as UserPreferences;
     } catch (error) {
       console.error('Error obteniendo preferencias:', error);
@@ -220,27 +232,26 @@ export class JobStorageService {
       // Aplicar filtros en memoria (Firestore tiene limitaciones)
       if (filters.keyword) {
         const kw = filters.keyword.toLowerCase();
-        jobs = jobs.filter(j =>
-          j.job.title.toLowerCase().includes(kw) ||
-          j.job.company.toLowerCase().includes(kw) ||
-          j.job.description?.toLowerCase().includes(kw)
+        jobs = jobs.filter(
+          (j) =>
+            j.job.title.toLowerCase().includes(kw) ||
+            j.job.company.toLowerCase().includes(kw) ||
+            j.job.description?.toLowerCase().includes(kw)
         );
       }
 
       if (filters.location) {
-        jobs = jobs.filter(j =>
+        jobs = jobs.filter((j) =>
           j.job.location.toLowerCase().includes(filters.location!.toLowerCase())
         );
       }
 
       if (filters.minSalary !== undefined) {
-        jobs = jobs.filter(j =>
-          !j.job.salary || j.job.salary.min >= filters.minSalary!
-        );
+        jobs = jobs.filter((j) => !j.job.salary || j.job.salary.min >= filters.minSalary!);
       }
 
       if (filters.applied !== undefined) {
-        jobs = jobs.filter(j => j.applied === filters.applied);
+        jobs = jobs.filter((j) => j.applied === filters.applied);
       }
 
       return jobs;
@@ -268,9 +279,9 @@ export class JobStorageService {
 
       // Calcula score de matching para cada oferta
       const scoredJobs = allJobs
-        .map(job => ({
+        .map((job) => ({
           job,
-          score: this.calculateJobMatchScore(job, prefs)
+          score: this.calculateJobMatchScore(job, prefs),
         }))
         .filter(({ score }) => score >= matchThreshold)
         .sort(({ score: a }, { score: b }) => b - a)
@@ -299,24 +310,22 @@ export class JobStorageService {
       keywords: 0.4,
       location: 0.2,
       salary: 0.25,
-      jobType: 0.15
+      jobType: 0.15,
     };
 
     // 1. Matching por keywords/skills (40%)
     const jobKeywords = [
       job.title.toLowerCase(),
       job.description?.toLowerCase() || '',
-      (job.skills || []).join(' ').toLowerCase()
+      (job.skills || []).join(' ').toLowerCase(),
     ].join(' ');
 
     const userKeywords = (prefs.keywords || [])
-      .map(k => k.toLowerCase())
-      .filter(k => k.length > 0);
+      .map((k) => k.toLowerCase())
+      .filter((k) => k.length > 0);
 
     if (userKeywords.length > 0) {
-      const matchedKeywords = userKeywords.filter(keyword =>
-        jobKeywords.includes(keyword)
-      );
+      const matchedKeywords = userKeywords.filter((keyword) => jobKeywords.includes(keyword));
       score += (matchedKeywords.length / userKeywords.length) * weights.keywords;
     } else {
       score += weights.keywords; // Sin preferencias = match automático
@@ -325,12 +334,12 @@ export class JobStorageService {
     // 2. Matching por ubicación (20%)
     const jobLocation = job.location?.toLowerCase() || '';
     const userLocations = (prefs.locations || [])
-      .map(l => l.toLowerCase())
-      .filter(l => l.length > 0);
+      .map((l) => l.toLowerCase())
+      .filter((l) => l.length > 0);
 
     if (userLocations.length > 0) {
-      const locationMatch = userLocations.some(loc =>
-        jobLocation.includes(loc) || loc.includes('remoto') || loc.includes('remote')
+      const locationMatch = userLocations.some(
+        (loc) => jobLocation.includes(loc) || loc.includes('remoto') || loc.includes('remote')
       );
       score += (locationMatch ? 1 : 0.3) * weights.location;
     } else {
@@ -339,26 +348,25 @@ export class JobStorageService {
 
     // 3. Matching por rango salarial (25%)
     if (prefs.minSalary || prefs.maxSalary) {
-      const jobSalary = typeof job.salary === 'string'
-        ? this.parseSalaryString(job.salary)
-        : job.salary?.min || 0;
+      const jobSalary =
+        typeof job.salary === 'string' ? this.parseSalaryString(job.salary) : job.salary?.min || 0;
 
       const minOk = !prefs.minSalary || jobSalary >= prefs.minSalary;
       const maxOk = !prefs.maxSalary || jobSalary <= prefs.maxSalary;
-      score += ((minOk && maxOk) ? 1 : 0.4) * weights.salary;
+      score += (minOk && maxOk ? 1 : 0.4) * weights.salary;
     } else {
       score += weights.salary;
     }
 
     // 4. Matching por tipo de contrato/empleo (15%)
     const userJobTypes = (prefs.jobTypes || [])
-      .map(t => t.toLowerCase())
-      .filter(t => t.length > 0);
+      .map((t) => t.toLowerCase())
+      .filter((t) => t.length > 0);
 
     if (userJobTypes.length > 0) {
       const jobType = job.employmentType?.toLowerCase() || '';
-      const typeMatch = userJobTypes.some(type =>
-        jobType.includes(type) || type.includes(jobType)
+      const typeMatch = userJobTypes.some(
+        (type) => jobType.includes(type) || type.includes(jobType)
       );
       score += (typeMatch ? 1 : 0.3) * weights.jobType;
     } else {
@@ -386,13 +394,16 @@ export class JobStorageService {
     messageId?: string
   ): Promise<void> {
     try {
-      if (!db) { console.warn('[FIREBASE] DB not initialized - logEmailNotification'); return; }
+      if (!db) {
+        console.warn('[FIREBASE] DB not initialized - logEmailNotification');
+        return;
+      }
       await addDoc(collection(db, collections.EMAIL_LOGS), {
         userId,
         jobIds,
         status,
         messageId,
-        sentAt: Timestamp.now()
+        sentAt: Timestamp.now(),
       });
     } catch (error) {
       console.error('Error registrando envío de email:', error);
@@ -404,7 +415,10 @@ export class JobStorageService {
    */
   async getEmailHistory(userId: string, limit_count: number = 10): Promise<any[]> {
     try {
-      if (!db) { console.warn('[FIREBASE] DB not initialized - getEmailHistory'); return []; }
+      if (!db) {
+        console.warn('[FIREBASE] DB not initialized - getEmailHistory');
+        return [];
+      }
       const q = query(
         collection(db, collections.EMAIL_LOGS),
         where('userId', '==', userId),
@@ -413,9 +427,9 @@ export class JobStorageService {
       );
 
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({
+      return snapshot.docs.map((doc) => ({
         id: doc.id,
-        ...doc.data()
+        ...doc.data(),
       }));
     } catch (error) {
       console.error('Error obteniendo historial de emails:', error);

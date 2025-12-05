@@ -3,6 +3,7 @@
 ## 1. Sincronizar Empleos Desde el Frontend
 
 ### Llamar la API de sincronización
+
 ```typescript
 // src/services/syncService.ts
 import axios from 'axios';
@@ -56,6 +57,7 @@ await syncService.syncJobsFromTalentSolution('software engineer', 'San Francisco
 ## 2. Guardar Preferencias de Usuario
 
 ### En Firestore desde Cloud Functions
+
 ```typescript
 // Cuando el usuario configura sus preferencias:
 import { saveUserPreferences } from '../services/firestoreService';
@@ -86,6 +88,7 @@ await saveUserPreferences(userPrefs);
 ## 3. Obtener Empleos Personalizados
 
 ### Desde Cloud Functions (automáticamente cada 6 horas)
+
 ```typescript
 // El sistema hace esto automáticamente:
 
@@ -98,16 +101,8 @@ const userPrefs = await getUserPreferences(userId);
 // 3. Calcula matching
 const matchedJobs = validJobs
   .map((job) => {
-    const { score, reasons } = JobMatchingService.calculateMatchScore(
-      job,
-      userPrefs
-    );
-    return JobMatchingService.createMatchedJob(
-      job,
-      userId,
-      score,
-      reasons
-    );
+    const { score, reasons } = JobMatchingService.calculateMatchScore(job, userPrefs);
+    return JobMatchingService.createMatchedJob(job, userId, score, reasons);
   })
   .filter((job) => job.matchScore >= 30);
 
@@ -125,22 +120,26 @@ await saveMatchedJobs(userId, topJobs);
 ### El usuario recibe emails en estos casos:
 
 #### a) Notificación Diaria (si emailFrequency = 'daily')
+
 - Se envía automáticamente cada 6 horas
 - Contiene las top ofertas personalizadas
 - Formato: summary o detailed
 
 #### b) Reporte Semanal (si emailFrequency = 'weekly')
+
 - Se envía cada lunes a las 9 AM
 - Incluye estadísticas de la semana
 - Top skills demandados
 - Top 10 ofertas
 
 #### c) Reporte Mensual (si emailFrequency = 'monthly')
+
 - Se envía el 1° de cada mes a las 9 AM
 - Análisis completo del mes
 - Tendencias salariales
 
 ### Ejemplo de email recibido:
+
 ```
 Subject: 🎯 5 nuevas ofertas de trabajo para ti - 5 Dec 2025
 
@@ -153,7 +152,7 @@ Hemos encontrado 5 nuevas oportunidades que se ajustan a tu perfil:
    💰 $120,000 - $160,000 USD
    Tipo: full-time
    Descripción: Building scalable React applications...
-   
+
 2. Full Stack Engineer - StartupXYZ
    ...
 
@@ -219,6 +218,7 @@ export function PersonalizedJobs({ userId }: { userId: string }) {
 ```
 
 ### JobCard Component
+
 ```typescript
 // src/components/JobCard.tsx
 interface JobCardProps {
@@ -228,9 +228,7 @@ interface JobCardProps {
 
 export function JobCard({ job, matchScore }: JobCardProps) {
   const scoreColor =
-    matchScore >= 80 ? 'bg-green-500' :
-    matchScore >= 60 ? 'bg-blue-500' :
-    'bg-yellow-500';
+    matchScore >= 80 ? 'bg-green-500' : matchScore >= 60 ? 'bg-blue-500' : 'bg-yellow-500';
 
   return (
     <div className="border rounded-lg p-4 hover:shadow-lg transition">
@@ -251,9 +249,7 @@ export function JobCard({ job, matchScore }: JobCardProps) {
       )}
 
       {job.employmentType && (
-        <p className="text-gray-700 text-sm mt-2">
-          Tipo: {job.employmentType}
-        </p>
+        <p className="text-gray-700 text-sm mt-2">Tipo: {job.employmentType}</p>
       )}
 
       {job.matchReasons && job.matchReasons.length > 0 && (
@@ -422,6 +418,7 @@ function Dashboard() {
 ## 📊 Ejemplo de Datos en Firestore
 
 ### Documento en `jobs_matched`
+
 ```json
 {
   "id": "matched-001",
@@ -450,6 +447,7 @@ function Dashboard() {
 ```
 
 ### Documento en `user_preferences`
+
 ```json
 {
   "userId": "user-123",
@@ -484,4 +482,3 @@ El sistema funciona así:
 6. ✅ **Usuario ve ofertas** → En la UI con score y razones de match
 
 ¡Todo automático y personalizado! 🚀
-

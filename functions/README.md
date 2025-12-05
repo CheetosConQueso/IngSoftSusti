@@ -5,15 +5,17 @@ Este directorio contiene las Cloud Functions automatizadas que ejecutan tareas p
 ## 📋 Funciones Disponibles
 
 ### 1. **dailyJobSearch** (Diariamente a las 00:00 UTC)
+
 - **Propósito**: Busca nuevas ofertas de empleo automáticamente
 - **Frecuencia**: Cada día a medianoche
-- **Acción**: 
+- **Acción**:
   - Consulta preferencias de todos los usuarios
   - Busca empleos en JSearch API basado en cada usuario
   - Almacena nuevas ofertas en Firestore
   - Registra búsquedas realizadas
 
 ### 2. **dailyNotifications** (Diariamente a las 08:00 UTC)
+
 - **Propósito**: Envía notificaciones por email con ofertas personalizadas
 - **Frecuencia**: Cada día a las 8:00 AM
 - **Acción**:
@@ -24,6 +26,7 @@ Este directorio contiene las Cloud Functions automatizadas que ejecutan tareas p
   - Registra envíos en emailLogs
 
 ### 3. **weeklyMarketReport** (Semanalmente, Lunes 10:00 UTC)
+
 - **Propósito**: Genera reportes semanales del mercado
 - **Frecuencia**: Cada lunes a las 10:00 AM
 - **Acción**:
@@ -33,6 +36,7 @@ Este directorio contiene las Cloud Functions automatizadas que ejecutan tareas p
   - Incluye trends y recomendaciones
 
 ### 4. **cleanupOldJobs** (Semanalmente, Domingo 03:00 UTC)
+
 - **Propósito**: Elimina ofertas antiguas (>30 días)
 - **Frecuencia**: Cada domingo a las 3:00 AM
 - **Acción**:
@@ -41,6 +45,7 @@ Este directorio contiene las Cloud Functions automatizadas que ejecutan tareas p
   - Mantiene la base de datos limpia
 
 ### 5. **manualJobSearch** (HTTP Endpoint)
+
 - **Propósito**: Búsqueda manual de empleos
 - **Método**: POST
 - **Endpoint**: `/manualJobSearch`
@@ -56,23 +61,27 @@ Este directorio contiene las Cloud Functions automatizadas que ejecutan tareas p
 ## 🚀 Instalación y Configuración
 
 ### 1. Instalar Firebase CLI
+
 ```bash
 npm install -g firebase-tools
 ```
 
 ### 2. Instalar dependencias de Functions
+
 ```bash
 cd functions
 npm install
 ```
 
 ### 3. Configurar Firebase
+
 ```bash
 firebase login
 firebase init functions
 ```
 
 ### 4. Compilar TypeScript
+
 ```bash
 cd functions
 npm run build
@@ -100,6 +109,7 @@ firebase deploy --only functions
 ```
 
 ### Monitorear despliegue
+
 ```bash
 firebase functions:log
 ```
@@ -109,6 +119,7 @@ firebase functions:log
 ### Colecciones utilizadas:
 
 **users** - Información de usuarios y preferencias
+
 ```json
 {
   "uid": "user123",
@@ -126,6 +137,7 @@ firebase functions:log
 ```
 
 **jobs** - Ofertas de empleo
+
 ```json
 {
   "id": "job123",
@@ -140,6 +152,7 @@ firebase functions:log
 ```
 
 **emailLogs** - Registro de emails enviados
+
 ```json
 {
   "userId": "user123",
@@ -151,6 +164,7 @@ firebase functions:log
 ```
 
 **jobSearches** - Historial de búsquedas
+
 ```json
 {
   "userId": "user123",
@@ -163,6 +177,7 @@ firebase functions:log
 ## 🔧 Variables de Entorno
 
 Crear archivo `.env` en `functions/`:
+
 ```
 JSEARCH_API_KEY=your_api_key
 RESEND_API_KEY=your_resend_key
@@ -170,6 +185,7 @@ FIREBASE_PROJECT_ID=your_project_id
 ```
 
 Acceder en funciones:
+
 ```typescript
 const apiKey = process.env.JSEARCH_API_KEY;
 ```
@@ -186,12 +202,12 @@ async function searchJobs(keyword: string) {
     params: {
       query: keyword,
       page: '1',
-      num_pages: '1'
+      num_pages: '1',
     },
     headers: {
       'X-RapidAPI-Key': process.env.JSEARCH_API_KEY,
-      'X-RapidAPI-Host': 'jsearch.p.rapidapi.com'
-    }
+      'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+    },
   };
 
   const response = await axios.request(options);
@@ -205,17 +221,21 @@ async function searchJobs(keyword: string) {
 import axios from 'axios';
 
 async function sendEmail(to: string, subject: string, html: string) {
-  const response = await axios.post('https://api.resend.com/emails', {
-    from: 'noreply@jobmatch.app',
-    to: to,
-    subject: subject,
-    html: html
-  }, {
-    headers: {
-      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json'
+  const response = await axios.post(
+    'https://api.resend.com/emails',
+    {
+      from: 'noreply@jobmatch.app',
+      to: to,
+      subject: subject,
+      html: html,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
     }
-  });
+  );
 
   return response.data;
 }
@@ -241,16 +261,19 @@ async function sendEmail(to: string, subject: string, html: string) {
 ## 🆘 Troubleshooting
 
 **Error: "Cannot find module 'firebase-admin'"**
+
 ```bash
 npm install firebase-admin firebase-functions
 ```
 
 **Error: "Emulator not found"**
+
 ```bash
 firebase emulators:start --import=./seed_data
 ```
 
 **Functions no se deplegan**
+
 ```bash
 firebase deploy --only functions --debug
 ```

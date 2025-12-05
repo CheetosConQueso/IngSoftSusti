@@ -5,6 +5,7 @@ Una plataforma moderna **con scraping y notificaciones automatizadas** que busca
 ## ✨ Características Principales
 
 ### Para Estudiantes/Candidatos
+
 - 🔍 **Búsqueda Avanzada**: Busca empleos desde API reales (JSearch, LinkedIn, Indeed)
 - 💾 **Guardados Personalizados**: Guarda ofertas favoritas en Firebase
 - 📧 **Notificaciones Automáticas**: Recibe ofertas que coinciden con tus preferencias
@@ -12,11 +13,13 @@ Una plataforma moderna **con scraping y notificaciones automatizadas** que busca
 - 🎯 **Matching Inteligente**: Recomendaciones basadas en tus habilidades
 
 ### Para Reclutadores/Empresas
+
 - 📢 **Publicar Ofertas**: Publica directamente en la plataforma
 - 👥 **Revisar Candidatos**: Accede a CVs y perfiles de candidatos
 - 📈 **Analítica**: Trackea aplicaciones y engagement
 
 ### Para Administradores
+
 - 🛡️ **Control Total**: Gestiona usuarios, reportes y contenido
 - 📊 **Estadísticas**: Métricas de la plataforma
 - ⚙️ **Configuración**: Parámetros globales
@@ -26,7 +29,7 @@ Una plataforma moderna **con scraping y notificaciones automatizadas** que busca
 - **Frontend**: React 19, TypeScript, Tailwind CSS
 - **Build Tool**: Vite
 - **Backend**: Firebase (Firestore, Auth, Storage)
-- **APIs de Empleo**: 
+- **APIs de Empleo**:
   - JSearch API (RapidAPI) - Real job listings
   - LinkedIn Jobs API (opcional)
   - Indeed API (opcional)
@@ -74,6 +77,7 @@ VITE_RESEND_API_KEY=tu_resend_api_key
 ### 3. Obtener API Keys
 
 #### JSearch API (RapidAPI) - RECOMENDADO
+
 ```
 1. Ir a https://rapidapi.com/letscrape-6bvm/api/jsearch
 2. Subscribirse al plan FREE
@@ -82,6 +86,7 @@ VITE_RESEND_API_KEY=tu_resend_api_key
 ```
 
 #### Resend (Email)
+
 ```
 1. Ir a https://resend.com
 2. Crear cuenta gratuita
@@ -90,6 +95,7 @@ VITE_RESEND_API_KEY=tu_resend_api_key
 ```
 
 #### Firebase
+
 ```
 1. Ir a https://firebase.google.com
 2. Crear un nuevo proyecto
@@ -117,6 +123,7 @@ npm run preview
 ### Iniciar Sesión (Simulación)
 
 Ingresa en el campo de email:
+
 - `student` → Acceso como Estudiante
 - `recruiter` → Acceso como Reclutador
 - `admin` → Acceso como Administrador
@@ -126,17 +133,20 @@ Ingresa en el campo de email:
 ### Flujo de Estudiante
 
 1. **Buscar** (Pestaña "Buscar Empleos")
+
    - Ingresa puesto: "Frontend Developer"
    - Ingresa ubicación: "remote" o "New York"
    - Selecciona ofertas que te interesen
    - Envía por email para guardarlas
 
 2. **Guardar** (Pestaña "Guardados")
+
    - Accede a tus ofertas guardadas
    - Marca como "Applied" cuando te postules
    - Agrega notas sobre cada oferta
 
 3. **Reportes** (Pestaña "Reportes")
+
    - Ve análisis del mercado laboral
    - Habilidades en demanda
    - Sueldos promedio
@@ -158,18 +168,14 @@ Busca empleos desde múltiples fuentes:
 import jobSearchService from '@/services/jobSearchService';
 
 // Búsqueda simple
-const jobs = await jobSearchService.searchJobs(
-  'React Developer',
-  'remote',
-  20
-);
+const jobs = await jobSearchService.searchJobs('React Developer', 'remote', 20);
 
 // Búsqueda avanzada
 const jobs = await jobSearchService.advancedSearch({
   keywords: 'TypeScript',
   location: 'New York',
   minSalary: 80000,
-  datePosted: 'week'
+  datePosted: 'week',
 });
 ```
 
@@ -251,14 +257,13 @@ Está planeado agregar Firebase Cloud Functions para:
 4. **Limpieza**: Borrar datos antiguos
 
 Ejemplo (Node.js):
+
 ```typescript
-exports.dailyJobSearch = functions.pubsub
-  .schedule('every 24 hours')
-  .onRun(async (context) => {
-    // Buscar empleos
-    // Matchear con preferencias
-    // Enviar emails
-  });
+exports.dailyJobSearch = functions.pubsub.schedule('every 24 hours').onRun(async (context) => {
+  // Buscar empleos
+  // Matchear con preferencias
+  // Enviar emails
+});
 ```
 
 ## 🎨 Componentes Disponibles
@@ -273,18 +278,22 @@ exports.dailyJobSearch = functions.pubsub
 ## 🐛 Troubleshooting
 
 **"API Key no configurada"**
+
 - La app usa datos **simulados** sin API Keys
 - Para datos reales, configura las keys en `.env.local`
 
 **"Email no enviado"**
+
 - Sin VITE_RESEND_API_KEY, los emails se simulan en la consola
 - Verifica la key en https://resend.com
 
 **"Firebase connection error"**
+
 - Verifica credenciales en `.env.local`
 - Asegúrate que Firestore esté habilitado
 
 **"Puerto 3000 ocupado"**
+
 ```powershell
 netstat -ano | findstr :3000
 taskkill /PID <PID> /F
@@ -319,5 +328,3 @@ Para reportar issues o sugerencias: support@chapatuchamba.local
 ---
 
 **¡Listo para convertir oportunidades en carreras!** 🚀
-
-
