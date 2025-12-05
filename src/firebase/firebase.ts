@@ -81,13 +81,11 @@ const getUserRole = async (user: User): Promise<Role> => {
   const userRoleRef = doc(db, getPrivateCollectionPath(user.uid, 'metadata'), 'role');
   try {
     const docSnap = await getDoc(userRoleRef);
-    if (docSnap.exists() && (docSnap.data() as any).role) {
-      return (docSnap.data() as any).role as Role;
-    } else {
-      const defaultRole: Role = 'student';
-      await setDoc(userRoleRef, { role: defaultRole }, { merge: true });
-      return defaultRole;
+    // La función ahora es de solo lectura. Si no existe el rol, devuelve 'student' pero no escribe.
+    if (docSnap.exists() && docSnap.data()?.role) {
+      return docSnap.data().role as Role;
     }
+    return 'student'; // Devuelve el rol por defecto si no se encuentra.
   } catch (e) {
     console.error("[FIREBASE] Error fetching user role, defaulting to 'student':", e);
     return 'student';
@@ -99,26 +97,17 @@ export const useFirebaseAuth = () => {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    // If Firebase is not initialized (e.g., local dev without env), provide a local simulation
     if (!auth || !db) {
-      try {
-        const stored = typeof window !== 'undefined' ? localStorage.getItem('ctc_sim_user') : null;
-        if (stored) {
-          setCurrentUserSession(JSON.parse(stored) as UserSession);
-          console.log('[AUTH] Using simulated local session from storage.');
-        } else {
-          console.log('[AUTH] Firebase not initialized — running in simulated auth mode.');
-        }
-      } catch (e) {
-        console.warn('[AUTH] Error reading simulated session:', e);
-      }
       setAuthLoading(false);
       return;
     }
 
     setPersistence(auth, inMemoryPersistence).catch((e) => console.warn('Persistence error:', e));
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
+      // Este listener ahora solo se encarga de la hidratación de la sesión al cargar la página,
+      // no durante el login activo para evitar la condición de carrera.
+      if (user && !currentUserSession) { // Solo actuar si no hay ya una sesión
         const role = await getUserRole(user);
         const session: UserSession = {
           uid: user.uid,
@@ -126,52 +115,56 @@ export const useFirebaseAuth = () => {
           role: role,
         };
         setCurrentUserSession(session);
-        console.log(`[AUTH] User session loaded: ${role}`);
-      } else {
+        console.log(`[AUTH] Session hydrated by onAuthStateChanged: role is ${role}`);
+      } else if (!user) {
         setCurrentUserSession(null);
-        console.log('[AUTH] No persistent user found. Showing Login screen.');
+        console.log('[AUTH] No user detected by onAuthStateChanged.');
       }
       setAuthLoading(false);
     });
-    return () => unsubscribe();
-  }, []);
 
-  const userLogin = async (simulatedRole: Role) => {
-    // If Firebase not available, simulate login locally
+    return () => unsubscribe();
+  }, [currentUserSession]); // Añadimos currentUserSession como dependencia
+
+  const userLogin = async (selectedRole: Role) => {
     if (!auth || !db) {
-      const fakeSession: UserSession = {
-        uid: `local-${Date.now()}`,
-        email: `${simulatedRole}@local.chapatuchamba`,
-        role: simulatedRole,
-      };
-      setCurrentUserSession(fakeSession);
-      try {
-        localStorage.setItem('ctc_sim_user', JSON.stringify(fakeSession));
-      } catch (e) {
-        /* ignore */
-      }
-      console.log(`[AUTH] Simulated login as ${simulatedRole}`);
+      // Modo simulado
       return;
     }
 
     try {
+      setAuthLoading(true);
       const userCredential = await signInAnonymously(auth);
-      const userRoleRef = doc(
-        db,
-        getPrivateCollectionPath(userCredential.user.uid, 'metadata'),
-        'role'
-      );
-      await setDoc(userRoleRef, { role: simulatedRole }, { merge: true });
-      console.log(`[AUTH] Anonymous user signed in, role set to: ${simulatedRole}`);
+      const user = userCredential.user;
+
+      // Se establece el rol en la base de datos
+      const userRoleRef = doc(db, getPrivateCollectionPath(user.uid, 'metadata'), 'role');
+      await setDoc(userRoleRef, { role: selectedRole }, { merge: true });
+
+      // Se crea y establece la sesión directamente aquí para ser la única fuente de verdad
+      const session: UserSession = {
+        uid: user.uid,
+        email: user.email || `anonymous-${user.uid.substring(0, 5)}@chapatuchamba.dev`,
+        role: selectedRole,
+      };
+      
+      setCurrentUserSession(session);
+      console.log(`[AUTH] userLogin successful. Session created with role: ${selectedRole}.`);
+      
     } catch (e) {
       console.error('Login Error:', e);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const userLogout = async () => {
-    if (auth) {
-      await signOut(auth);
+    if (!auth) {
+      // Manejo del modo simulado
+      setCurrentUserSession(null);
+      return;
     }
+    await signOut(auth);
   };
 
   return { currentUserSession, authLoading, userLogin, userLogout, db, auth, storage, appId };

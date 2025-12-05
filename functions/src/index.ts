@@ -9,6 +9,7 @@ import './core/firebase'; // Asegura que Firebase se inicialice una sola vez
 // Importa y re-exporta las funciones para que Firebase las detecte.
 export * from './api';
 export * from './notifications/email';
+// No es necesario exportar servicios, solo las funciones que se despliegan.
 
 // Función de prueba
 export const helloChapaTuChamba = functions.https.onRequest((req, res) => {

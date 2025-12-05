@@ -1,275 +1,188 @@
 /**
- * Funciones para envío de notificaciones por email
+ * Funciones para el envío de notificaciones por email
  * Se ejecutan de forma programada o triggered
  */
 
-import * as functions from 'firebase-functions';
+import { logger } from 'firebase-functions';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+
 import { ResendService } from '../services/resendService';
 import {
   getValidCleanJobs,
-  getMatchedJobsForUser,
-  getUserPreferences,
   saveEmailNotificationLog,
 } from '../services/firestoreService';
 import { JobMatchingService } from '../services/jobMatchingService';
+import { JobCleanupService } from '../services/jobCleanupService';
 import * as admin from 'firebase-admin';
+import { UserPreferencesDoc } from '../utils/types';
+
+/**
+ * Procesa y envía notificaciones de empleo para una frecuencia de email dada.
+ * @param {('daily' | 'weekly' | 'monthly')} frequency - La frecuencia de los correos.
+ */
+async function processAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'monthly') {
+  const db = admin.firestore();
+  const functionName = `[EMAIL] [${frequency.toUpperCase()}]`;
+
+  logger.info(`${functionName} Starting job notification send.`);
+
+  // 1. Obtener todos los usuarios para la frecuencia dada.
+  const usersSnapshot = await db.collection('users').where('preferences.emailFrequency', '==', frequency).get();
+
+  if (usersSnapshot.empty) {
+    logger.info(`${functionName} No users for this frequency.`);
+    return;
+  }
+
+  // 2. Obtener empleos válidos UNA SOLA VEZ.
+  const validJobs = await getValidCleanJobs(500);
+  if (validJobs.length === 0) {
+    logger.info(`${functionName} No valid jobs found to process.`);
+    return;
+  }
+
+  let sentCount = 0;
+  let errorCount = 0;
+
+  // 3. Procesar cada usuario.
+  for (const userDoc of usersSnapshot.docs) {
+    const userId = userDoc.id;
+    const userData = userDoc.data();
+
+    if (!userData.preferences) {
+      logger.warn(`[EMAIL] User ${userId} has no preferences set, skipping.`);
+      continue;
+    }
+    
+    const preferences: UserPreferencesDoc = {
+      ...userData.preferences,
+      userId,
+    };
+
+    try {
+      // 4. Realizar el matching de empleos.
+      const matchedJobs = validJobs
+        .map((job) => {
+          const { score, reasons } = JobMatchingService.calculateMatchScore(job, preferences);
+          return JobMatchingService.createMatchedJob(job, userId, score, reasons);
+        })
+        .filter((job) => job.matchScore >= 30); // Filtro mínimo de relevancia.
+
+      if (matchedJobs.length === 0) {
+        continue;
+      }
+
+      // 5. Ordenar y seleccionar los mejores empleos.
+      const topJobs = JobMatchingService.sortByScore(matchedJobs).slice(0, preferences.maxNotifications || 10);
+
+      // 6. Enviar el email.
+      const result = await ResendService.sendJobNotification(
+        preferences.notificationEmail,
+        topJobs,
+        userData.displayName || userData.email,
+        preferences.notificationFormat
+      );
+
+      if (result.success) {
+        // 7. Guardar el registro de la notificación.
+        await saveEmailNotificationLog({
+          userId,
+          userEmail: preferences.notificationEmail,
+          jobIds: topJobs.map((job) => job.id || ''),
+          jobCount: topJobs.length,
+          subject: `${topJobs.length} nuevas ofertas de trabajo para ti`,
+          sentAt: new Date(),
+          status: 'sent',
+          resendMessageId: result.messageId,
+        });
+        sentCount++;
+        logger.info(`${functionName} Sent notification to user ${userId} with ${topJobs.length} jobs.`);
+      } else {
+        errorCount++;
+        logger.error(`${functionName} Failed to send notification to user ${userId}:`, result.error);
+      }
+    } catch (error) {
+      errorCount++;
+      logger.error(`${functionName} Error processing user ${userId}:`, error);
+    }
+  }
+
+  logger.info(`${functionName} Job notification send completed.`, {
+    processedUsers: usersSnapshot.docs.length,
+    sent: sentCount,
+    errors: errorCount,
+  });
+}
 
 /**
  * Envía notificaciones de empleos a los usuarios según sus preferencias
- * Se ejecuta cada 6 horas
+ * Se ejecuta cada 6 horas y procesa únicamente a los usuarios con frecuencia 'daily'.
  */
-export const sendJobNotifications = (functions.pubsub as any)
-  .schedule('every 6 hours')
-  .onRun(async (context: any) => {
-    try {
-      functions.logger.info('[EMAIL] Starting job notification send');
-
-      const db = admin.firestore();
-
-      // Obtiene todos los usuarios
-      const usersSnapshot = await db.collection('users').get();
-
-      let sentCount = 0;
-      let errorCount = 0;
-
-      for (const userDoc of usersSnapshot.docs) {
-        try {
-          const userId = userDoc.id;
-          const userData = userDoc.data();
-
-          // Obtiene preferencias del usuario
-          const preferences = await getUserPreferences(userId);
-          if (!preferences || preferences.emailFrequency === 'never') {
-            continue;
-          }
-
-          // Verifica si debe enviar notificación hoy
-          if (!shouldSendNotificationToday(preferences.emailFrequency)) {
-            continue;
-          }
-
-          // Obtiene empleos válidos
-          const validJobs = await getValidCleanJobs(200);
-          if (validJobs.length === 0) {
-            continue;
-          }
-
-          // Hace matching
-          const matchedJobs = validJobs
-            .map((job) => {
-              const { score, reasons } = JobMatchingService.calculateMatchScore(job, preferences);
-              return JobMatchingService.createMatchedJob(job, userId, score, reasons);
-            })
-            .filter((job) => job.matchScore >= 30); // Filtro mínimo de relevancia
-
-          if (matchedJobs.length === 0) {
-            continue;
-          }
-
-          // Ordena por score
-          const topJobs = JobMatchingService.sortByScore(matchedJobs).slice(
-            0,
-            preferences.maxNotifications
-          );
-
-          // Envía email
-          const result = await ResendService.sendJobNotification(
-            preferences.notificationEmail,
-            topJobs,
-            userData.displayName || userData.email,
-            preferences.notificationFormat
-          );
-
-          if (result.success) {
-            // Guarda registro de notificación
-            await saveEmailNotificationLog({
-              id: `notification-${Date.now()}`,
-              userId,
-              userEmail: preferences.notificationEmail,
-              jobIds: topJobs.map((job) => job.id || ''),
-              jobCount: topJobs.length,
-              subject: `${topJobs.length} nuevas ofertas de trabajo`,
-              sentAt: new Date(),
-              status: 'sent',
-              resendMessageId: result.messageId,
-            });
-
-            sentCount++;
-            functions.logger.info(
-              `[EMAIL] Sent notification to user ${userId} with ${topJobs.length} jobs`
-            );
-          } else {
-            errorCount++;
-            functions.logger.error(
-              `[EMAIL] Failed to send notification to user ${userId}:`,
-              result.error
-            );
-          }
-        } catch (error) {
-          errorCount++;
-          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
-        }
-      }
-
-      functions.logger.info('[EMAIL] Job notification send completed', {
-        sent: sentCount,
-        errors: errorCount,
-      });
-    } catch (error) {
-      functions.logger.error('[EMAIL] Error in sendJobNotifications:', error);
-    }
-  });
+export const sendJobNotifications = onSchedule(
+  {
+    schedule: 'every 6 hours',
+    memory: '512MiB',
+  },
+  async () => {
+    await processAndSendJobNotifications('daily').catch((error) => {
+      logger.error('[EMAIL] [DAILY] Unhandled error in sendJobNotifications:', error);
+    });
+  }
+);
 
 /**
- * Envía reporte semanal
- * Se ejecuta cada lunes a las 9 AM
+ * Envía notificaciones de empleos a usuarios con preferencia 'weekly'.
+ * Se ejecuta cada lunes a las 9 AM (hora de Nueva York).
  */
-export const sendWeeklyJobReport = (functions.pubsub as any)
-  .schedule('0 9 ? * MON')
-  .timeZone('America/New_York')
-  .onRun(async (context: any) => {
-    try {
-      functions.logger.info('[EMAIL] Starting weekly job report send');
-
-      const db = admin.firestore();
-
-      // Obtiene todos los usuarios
-      const usersSnapshot = await db.collection('users').get();
-
-      let sentCount = 0;
-
-      for (const userDoc of usersSnapshot.docs) {
-        try {
-          const userId = userDoc.id;
-          const userData = userDoc.data();
-
-          // Obtiene preferencias del usuario
-          const preferences = await getUserPreferences(userId);
-          if (!preferences || preferences.emailFrequency !== 'weekly') {
-            continue;
-          }
-
-          // Obtiene empleos válidos
-          const validJobs = await getValidCleanJobs(100);
-          if (validJobs.length === 0) {
-            continue;
-          }
-
-          // Envía reporte
-          const result = await ResendService.sendJobReport(
-            preferences.notificationEmail,
-            validJobs,
-            userData.displayName || userData.email,
-            'weekly'
-          );
-
-          if (result.success) {
-            sentCount++;
-            functions.logger.info(`[EMAIL] Sent weekly report to user ${userId}`);
-          } else {
-            functions.logger.error(
-              `[EMAIL] Failed to send weekly report to user ${userId}:`,
-              result.error
-            );
-          }
-        } catch (error) {
-          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
-        }
-      }
-
-      functions.logger.info('[EMAIL] Weekly job report send completed', {
-        sent: sentCount,
-      });
-    } catch (error) {
-      functions.logger.error('[EMAIL] Error in sendWeeklyJobReport:', error);
-    }
-  });
+export const sendWeeklyJobReport = onSchedule(
+  {
+    schedule: '0 9 * * MON', // Correct cron syntax for every Monday
+    timeZone: 'America/New_York', // Specify timezone
+    memory: '512MiB',
+  },
+  async () => {
+    await processAndSendJobNotifications('weekly').catch((error) => {
+      logger.error('[EMAIL] [WEEKLY] Unhandled error in sendWeeklyJobReport:', error);
+    });
+  }
+);
 
 /**
- * Envía reporte mensual
- * Se ejecuta el primer día de cada mes a las 9 AM
+ * Envía notificaciones de empleos a usuarios con preferencia 'monthly'.
+ * Se ejecuta el primer día de cada mes a las 9 AM (hora de Nueva York).
  */
-export const sendMonthlyJobReport = (functions.pubsub as any)
-  .schedule('0 9 1 * *')
-  .timeZone('America/New_York')
-  .onRun(async (context: any) => {
-    try {
-      functions.logger.info('[EMAIL] Starting monthly job report send');
-
-      const db = admin.firestore();
-
-      // Obtiene todos los usuarios
-      const usersSnapshot = await db.collection('users').get();
-
-      let sentCount = 0;
-
-      for (const userDoc of usersSnapshot.docs) {
-        try {
-          const userId = userDoc.id;
-          const userData = userDoc.data();
-
-          // Obtiene preferencias del usuario
-          const preferences = await getUserPreferences(userId);
-          if (!preferences || preferences.emailFrequency !== 'monthly') {
-            continue;
-          }
-
-          // Obtiene empleos válidos
-          const validJobs = await getValidCleanJobs(100);
-          if (validJobs.length === 0) {
-            continue;
-          }
-
-          // Envía reporte
-          const result = await ResendService.sendJobReport(
-            preferences.notificationEmail,
-            validJobs,
-            userData.displayName || userData.email,
-            'monthly'
-          );
-
-          if (result.success) {
-            sentCount++;
-            functions.logger.info(`[EMAIL] Sent monthly report to user ${userId}`);
-          } else {
-            functions.logger.error(
-              `[EMAIL] Failed to send monthly report to user ${userId}:`,
-              result.error
-            );
-          }
-        } catch (error) {
-          functions.logger.error(`[EMAIL] Error processing user ${userDoc.id}:`, error);
-        }
-      }
-
-      functions.logger.info('[EMAIL] Monthly job report send completed', {
-        sent: sentCount,
-      });
-    } catch (error) {
-      functions.logger.error('[EMAIL] Error in sendMonthlyJobReport:', error);
-    }
-  });
+export const sendMonthlyJobReport = onSchedule(
+  {
+    schedule: '0 9 1 * *',
+    timeZone: 'America/New_York',
+    memory: '512MiB',
+  },
+  async () => {
+    await processAndSendJobNotifications('monthly').catch((error) => {
+      logger.error('[EMAIL] [MONTHLY] Unhandled error in sendMonthlyJobReport:', error);
+    });
+  }
+);
 
 /**
- * Determina si se debe enviar notificación hoy basándose en la frecuencia
+ * Limpia periódicamente los trabajos expirados de la base de datos.
+ * Se ejecuta una vez al día a las 3 AM.
  */
-function shouldSendNotificationToday(frequency: string): boolean {
-  // Para daily, siempre enviar
-  if (frequency === 'daily') {
-    return true;
-  }
+export const cleanExpiredJobs = onSchedule(
+  {
+    schedule: '0 3 * * *',
+    timeZone: 'America/New_York',
+  },
+  async () => {
+    try {
+      logger.info('[CLEANUP] Starting expired jobs cleanup task.');
 
-  // Para weekly, enviar solo los lunes
-  if (frequency === 'weekly') {
-    const today = new Date().getDay();
-    return today === 1; // Lunes
-  }
+      const result = await JobCleanupService.deleteExpiredJobs();
 
-  // Para monthly, enviar solo el primer día del mes
-  if (frequency === 'monthly') {
-    const today = new Date().getDate();
-    return today === 1;
+      logger.info('[CLEANUP] Expired jobs cleanup task finished.', result);
+    } catch (error) {
+      logger.error('[CLEANUP] Error during expired jobs cleanup:', error);
+    }
   }
+);
 
-  return false;
-}

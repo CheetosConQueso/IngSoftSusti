@@ -82,7 +82,7 @@ export interface UserPreferencesDoc {
 }
 
 export interface EmailNotificationLog {
-  id: string;
+  id?: string;
   userId: string;
   userEmail: string;
   jobIds: string[]; // IDs de los empleos enviados
