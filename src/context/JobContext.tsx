@@ -446,7 +446,9 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       if (!db) {
         try {
           if (typeof window !== 'undefined') localStorage.removeItem(localStorageKey(userId));
-        } catch (e) {}
+          } catch (e) {
+            console.warn('Could not remove localStorage key for user', userId, e);
+          }
         setStudentProfile(null);
         setSavedJobs([]);
         setPreferences((prev) => ({ ...prev, minSalary: 0 }));

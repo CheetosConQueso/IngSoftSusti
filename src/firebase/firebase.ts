@@ -155,7 +155,7 @@ export const useFirebaseAuth = () => {
     }
 
     try {
-      let userCredential = await signInAnonymously(auth);
+      const userCredential = await signInAnonymously(auth);
       const userRoleRef = doc(
         db,
         getPrivateCollectionPath(userCredential.user.uid, 'metadata'),

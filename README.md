@@ -54,6 +54,25 @@ cd c:\Users\tu-usuario\Downloads\proyecto
 npm install
 ```
 
+> Nota: este repositorio está organizado en dos partes:
+- La aplicación web en la raíz (`src/`) (Vite + React)
+- Las Cloud Functions en `functions/` (TypeScript)
+
+Para instalar dependencias y compilar ambos paquetes usa:
+
+```powershell
+# Instala dependencias raíz (frontend + herramientas)
+npm install
+
+# Instala dependencias de Cloud Functions y compila
+cd functions
+npm install
+npm run build
+
+# Volver al root
+cd ..
+```
+
 ### 2. Configurar Variables de Entorno
 
 Crea un archivo `.env.local` en la raíz:

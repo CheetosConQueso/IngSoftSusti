@@ -18,9 +18,9 @@ import * as admin from 'firebase-admin';
  * Envía notificaciones de empleos a los usuarios según sus preferencias
  * Se ejecuta cada 6 horas
  */
-export const sendJobNotifications = functions.pubsub
+export const sendJobNotifications = (functions.pubsub as any)
   .schedule('every 6 hours')
-  .onRun(async (context) => {
+  .onRun(async (context: any) => {
     try {
       functions.logger.info('[EMAIL] Starting job notification send');
 
@@ -124,10 +124,10 @@ export const sendJobNotifications = functions.pubsub
  * Envía reporte semanal
  * Se ejecuta cada lunes a las 9 AM
  */
-export const sendWeeklyJobReport = functions.pubsub
+export const sendWeeklyJobReport = (functions.pubsub as any)
   .schedule('0 9 ? * MON')
   .timeZone('America/New_York')
-  .onRun(async (context) => {
+  .onRun(async (context: any) => {
     try {
       functions.logger.info('[EMAIL] Starting weekly job report send');
 
@@ -189,10 +189,10 @@ export const sendWeeklyJobReport = functions.pubsub
  * Envía reporte mensual
  * Se ejecuta el primer día de cada mes a las 9 AM
  */
-export const sendMonthlyJobReport = functions.pubsub
+export const sendMonthlyJobReport = (functions.pubsub as any)
   .schedule('0 9 1 * *')
   .timeZone('America/New_York')
-  .onRun(async (context) => {
+  .onRun(async (context: any) => {
     try {
       functions.logger.info('[EMAIL] Starting monthly job report send');
 
