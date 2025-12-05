@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "job-match-app",
+    "production": "job-match-production",
+    "chapatuchamba-cdd3a": "chapatuchamba-cdd3a"
+  },
+  "targets": {
+    "job-match-app": {
+      "hosting": [
+        "job-match-app"
+      ]
+    }
+  },
+  "etags": {}
+}
