@@ -23,6 +23,7 @@ import ProfileScreen from '@/screens/student/ProfileScreen';
 import NotificationsScreen from '@/screens/student/NotificationsScreen';
 import GuardadoScreen from '@/screens/student/GuardadoScreen';
 import ReportsScreen from '@/screens/student/ReportsScreen';
+
 import JobSearchScreen from '@/screens/student/JobSearchScreen';
 import AdminDashboard from '@/screens/admin/AdminDashboard';
 import RecruiterDashboard from '@/screens/recruiter/RecruiterDashboard';
@@ -30,6 +31,7 @@ import RecruiterDashboard from '@/screens/recruiter/RecruiterDashboard';
 type Screen =
   | 'home'
   | 'reports'
+  | 'student_home'
   | 'notifications'
   | 'saved'
   | 'profile'
@@ -128,20 +130,18 @@ const App: React.FC = () => {
 
   const renderContent = () => {
     // El rol se deriva directamente de la sesión
-    const role = currentUserSession?.role;
+    // currentUserSession está garantizado que no es nulo en este punto del renderizado.
+    const role = currentUserSession!.role;
 
-    if (authLoading) return null;
-    
-    // La condición para mostrar el login ahora es más simple
-    if (!role) return <LoginScreen onLogin={handleLogin} />;
-    
     if (role === 'admin') return <AdminDashboard />;
     if (role === 'recruiter') return <RecruiterDashboard />;
 
     // Contenido para el rol de 'student'
     switch (currentScreen) {
       case 'home':
-        return <JobSearchScreen userEmail={currentUserSession?.email} />;
+        return <StudentHome />;
+      case 'student_home':
+        return <JobSearchScreen userEmail={currentUserSession!.email} />;
       case 'reports':
         return <ReportsScreen />;
       case 'preferences':
@@ -153,7 +153,7 @@ const App: React.FC = () => {
       case 'saved':
         return <GuardadoScreen />;
       default:
-        return <JobSearchScreen userEmail={currentUserSession?.email} />;
+        return <JobSearchScreen userEmail={currentUserSession!.email} />;
     }
   };
 
@@ -188,8 +188,6 @@ const App: React.FC = () => {
   }
 
   // Si no hay sesión de usuario, se renderiza la pantalla de login.
-  // `renderContent` se encarga de esto, por lo que el `if` aquí es redundante, 
-  // pero lo mantenemos por claridad en el layout principal.
   if (!currentUserSession) {
     return <LoginScreen onLogin={handleLogin} />;
   }
@@ -207,7 +205,7 @@ const App: React.FC = () => {
           <nav className="flex-1">
             {userRole === 'student' && (
               <>
-                <SidebarItem screen="home" icon={Search} label="Buscar Empleos" />
+                <SidebarItem screen="student_home" icon={Search} label="Buscar Empleos" />
                 <SidebarItem screen="saved" icon={Bookmark} label="Guardados" />
                 <SidebarItem screen="reports" icon={BarChart2} label="Reportes" />
                 <SidebarItem screen="notifications" icon={Bell} label="Notificaciones" />
@@ -250,7 +248,7 @@ const App: React.FC = () => {
           {userRole === 'student' && (
             <>
               <NavItemMobile screen="home" icon={Search} label="Buscar" />
-              <NavItemMobile screen="saved" icon={Bookmark} label="Guardados" />
+              <NavItemMobile screen="student_home" icon={Bookmark} label="Guardados" />
               <NavItemMobile screen="reports" icon={BarChart2} label="Reportes" />
               <NavItemMobile screen="profile" icon={User} label="Perfil" />
             </>

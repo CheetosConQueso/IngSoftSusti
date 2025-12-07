@@ -12,7 +12,7 @@ import {
 import { getFirestore, Firestore, doc, setDoc, getDoc } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 import { getAnalytics, Analytics } from 'firebase/analytics';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { UserSession, Role } from '../types';
 
 let app: FirebaseApp | undefined;
@@ -95,6 +95,7 @@ const getUserRole = async (user: User): Promise<Role> => {
 export const useFirebaseAuth = () => {
   const [currentUserSession, setCurrentUserSession] = useState<UserSession | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const selectedRoleRef = useRef<Role>(null);
 
   useEffect(() => {
     if (!auth || !db) {
@@ -105,55 +106,51 @@ export const useFirebaseAuth = () => {
     setPersistence(auth, inMemoryPersistence).catch((e) => console.warn('Persistence error:', e));
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      // Este listener ahora solo se encarga de la hidratación de la sesión al cargar la página,
-      // no durante el login activo para evitar la condición de carrera.
-      if (user && !currentUserSession) { // Solo actuar si no hay ya una sesión
-        const role = await getUserRole(user);
-        const session: UserSession = {
-          uid: user.uid,
-          email: user.email || `anonymous-${user.uid.substring(0, 5)}@chapatuchamba.dev`,
-          role: role,
-        };
-        setCurrentUserSession(session);
-        console.log(`[AUTH] Session hydrated by onAuthStateChanged: role is ${role}`);
-      } else if (!user) {
+      try {
+        if (user) {
+          // Si se acaba de seleccionar un rol (durante el login), úsalo. Si no, búscalo en la BD.
+          const role = selectedRoleRef.current || (await getUserRole(user));
+          selectedRoleRef.current = null; // Limpiar la referencia después de usarla
+
+          const session: UserSession = {
+            uid: user.uid,
+            email: user.email || `anonymous-${user.uid.substring(0, 5)}@chapatuchamba.dev`,
+            role: role,
+          };
+          setCurrentUserSession(session);
+          console.log(`[AUTH] Sesión hidratada: el rol es ${role}`);
+        } else {
+          setCurrentUserSession(null);
+          console.log('[AUTH] No se detectó ningún usuario.');
+        }
+      } catch (e) {
+        console.error('[AUTH] Error en onAuthStateChanged:', e);
         setCurrentUserSession(null);
-        console.log('[AUTH] No user detected by onAuthStateChanged.');
+      } finally {
+        setAuthLoading(false);
       }
-      setAuthLoading(false);
     });
 
     return () => unsubscribe();
-  }, [currentUserSession]); // Añadimos currentUserSession como dependencia
+  }, []);
 
   const userLogin = async (selectedRole: Role) => {
-    if (!auth || !db) {
-      // Modo simulado
-      return;
-    }
-
     try {
       setAuthLoading(true);
+      selectedRoleRef.current = selectedRole; // Guardar el rol para que onAuthStateChanged lo use
+      if (!auth || !db) return; // Salir si Firebase no está inicializado
+
       const userCredential = await signInAnonymously(auth);
       const user = userCredential.user;
 
-      // Se establece el rol en la base de datos
+      // Guardar el rol en la base de datos para futuras sesiones
       const userRoleRef = doc(db, getPrivateCollectionPath(user.uid, 'metadata'), 'role');
       await setDoc(userRoleRef, { role: selectedRole }, { merge: true });
-
-      // Se crea y establece la sesión directamente aquí para ser la única fuente de verdad
-      const session: UserSession = {
-        uid: user.uid,
-        email: user.email || `anonymous-${user.uid.substring(0, 5)}@chapatuchamba.dev`,
-        role: selectedRole,
-      };
-      
-      setCurrentUserSession(session);
-      console.log(`[AUTH] userLogin successful. Session created with role: ${selectedRole}.`);
-      
+      // onAuthStateChanged se encargará de crear la sesión.
+      console.log(`[AUTH] userLogin activado para el rol: ${selectedRole}.`);
     } catch (e) {
       console.error('Login Error:', e);
-    } finally {
+      selectedRoleRef.current = null; // Limpiar en caso de error
       setAuthLoading(false);
     }
   };
@@ -165,6 +162,7 @@ export const useFirebaseAuth = () => {
       return;
     }
     await signOut(auth);
+    // onAuthStateChanged se encargará de establecer la sesión a null.
   };
 
   return { currentUserSession, authLoading, userLogin, userLogout, db, auth, storage, appId };
