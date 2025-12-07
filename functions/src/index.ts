@@ -5,6 +5,10 @@
 
 import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
+import * as dotenv from 'dotenv';
+
+// Carga las variables de entorno desde el archivo .env al inicio
+dotenv.config();
 import './core/firebase'; // Asegura que Firebase se inicialice una sola vez
 
 // Importa y re-exporta las funciones para que Firebase las detecte.

@@ -13,7 +13,10 @@ const talentClient = new JobServiceClient();
  * Se ejecuta cada hora para buscar nuevas ofertas de trabajo usando la API
  * de Google Cloud Talent Solution y las guarda en la colección `jobs`.
  */
-export const jobAggregator = onSchedule("every 60 minutes", async (event) => {
+export const jobAggregator = onSchedule({
+    schedule: process.env.JOB_AGGREGATOR_SCHEDULE || "every 60 minutes",
+    memory: '512MiB'
+  }, async (event) => {
     logger.info("Iniciando jobAggregator...");
     const projectId = process.env.GCLOUD_PROJECT;
     if (!projectId) {
@@ -32,7 +35,7 @@ export const jobAggregator = onSchedule("every 60 minutes", async (event) => {
           domain: "careers.chapatuchamba.com", // Dominio de tu app
         },
         jobQuery: {
-          query: '("software developer" OR "ingeniero de software")',
+          query: process.env.JOB_AGGREGATOR_QUERY || '("software developer" OR "ingeniero de software")',
           // Puedes agregar más filtros como locationFilters, companyDisplayNames, etc.
         },
         jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_FULL,
@@ -117,7 +120,9 @@ export const jobAggregator = onSchedule("every 60 minutes", async (event) => {
  * Se ejecuta cada 30 minutos para verificar la validez de las URLs de las ofertas.
  * Si una URL no es válida (ej. devuelve 404), la oferta se elimina.
  */
-export const jobValidator = onSchedule("every 30 minutes", async (event) => {
+export const jobValidator = onSchedule({
+    schedule: process.env.JOB_VALIDATOR_SCHEDULE || "every 30 minutes"
+  }, async (event) => {
     logger.info("Iniciando jobValidator...");
     const jobsRef = db.collection("jobs");
     // Valida los 25 trabajos más antiguos que no han sido validados
@@ -193,7 +198,9 @@ async function deleteJobAndDanglingReferences(jobId: string): Promise<void> {
  * Se ejecuta una vez al día para generar recomendaciones personalizadas
  * para cada usuario y las guarda en `users/{userId}/recommendations`.
  */
-export const recommendationEngine = onSchedule("every 24 hours", async (event) => {
+export const recommendationEngine = onSchedule({
+    schedule: process.env.RECOMMENDATION_ENGINE_SCHEDULE || "every 24 hours"
+  }, async (event) => {
     logger.info("Iniciando recommendationEngine...");
     const usersSnapshot = await db.collection("users").get();
     const jobsSnapshot = await db.collection("jobs").orderBy("postedAt", "desc").limit(500).get();
@@ -263,17 +270,20 @@ function calculateJobMatchScore(job: JobListing, prefs: UserPreferences): number
 
   // 2. Coincidencia por ubicación (30%)
   const jobLocation = job.location?.toLowerCase() || "";
-  const userLocations = (prefs.locations || []).map((l: string) => l.toLowerCase()).filter((l: string) => l.length > 0);
+  const userLocations = (prefs.locations || []).map((l: string) => l.toLowerCase()).filter(Boolean);
+  const wantsRemote = userLocations.includes('remote');
 
   if (userLocations.length > 0) {
     const locationMatch = userLocations.some(
-      (loc: string) => jobLocation.includes(loc) || loc.includes("remote")
+      (loc: string) => loc !== 'remote' && jobLocation.includes(loc)
     );
-    if (locationMatch) {
+    // Bonus si el trabajo es remoto y el usuario lo quiere, O si la ubicación coincide.
+    if ((wantsRemote && jobLocation.includes('remote')) || locationMatch) {
       score += weights.location;
     }
   } else {
-    // Si el usuario no especifica ubicación, se le da un pequeño bonus
+    // Si el usuario no especifica ubicación, se le da un bonus parcial.
+    // Asumimos que está abierto a cualquier ubicación.
     score += weights.location * 0.5;
   }
 

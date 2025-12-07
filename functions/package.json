@@ -9,11 +9,11 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
-    "serve": "npx firebase emulators:start --only functions",
-    "shell": "npx firebase functions:shell",
+    "serve": "node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:start --only functions",
+    "shell": "node ./node_modules/firebase-tools/lib/bin/firebase.js functions:shell",
     "start": "npm run shell",
-    "deploy": "npx firebase deploy --only functions",
-    "logs": "npx firebase functions:log",
+    "deploy": "node ./node_modules/firebase-tools/lib/bin/firebase.js deploy --only functions",
+    "logs": "node ./node_modules/firebase-tools/lib/bin/firebase.js functions:log",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write src"
   },
@@ -21,11 +21,13 @@
     "@google-cloud/talent": "^7.1.1",
     "axios": "^1.7.2",
     "date-fns": "^3.0.0",
-    "firebase-admin": "^13.6.0",
-    "firebase-functions": "^7.0.1",
+    "dotenv": "^16.6.1",
+    "firebase-admin": "^12.1.1",
+    "firebase-functions": "^5.0.1",
     "resend": "^3.5.0"
   },
   "devDependencies": {
+    "@types/dotenv": "^8.2.3",
     "@types/express": "^4.17.17",
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^6.7.0",
