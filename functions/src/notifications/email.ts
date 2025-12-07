@@ -41,19 +41,15 @@ async function processAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'm
     return;
   }
 
-  let sentCount = 0;
-  let errorCount = 0;
-
-  // 3. Procesar cada usuario.
-  for (const userDoc of usersSnapshot.docs) {
+  const processUser = async (userDoc: admin.firestore.QueryDocumentSnapshot) => {
     const userId = userDoc.id;
     const userData = userDoc.data();
 
     if (!userData.preferences) {
       logger.warn(`[EMAIL] User ${userId} has no preferences set, skipping.`);
-      continue;
+      return { status: 'skipped', reason: 'no_preferences' };
     }
-    
+
     const preferences: UserPreferencesDoc = {
       ...userData.preferences,
       userId,
@@ -69,7 +65,7 @@ async function processAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'm
         .filter((job) => job.matchScore >= 30); // Filtro mínimo de relevancia.
 
       if (matchedJobs.length === 0) {
-        continue;
+        return { status: 'skipped', reason: 'no_matched_jobs' };
       }
 
       // 5. Ordenar y seleccionar los mejores empleos.
@@ -95,17 +91,23 @@ async function processAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'm
           status: 'sent',
           resendMessageId: result.messageId,
         });
-        sentCount++;
         logger.info(`${functionName} Sent notification to user ${userId} with ${topJobs.length} jobs.`);
+        return { status: 'success', userId, jobsSent: topJobs.length };
       } else {
-        errorCount++;
         logger.error(`${functionName} Failed to send notification to user ${userId}:`, result.error);
+        return { status: 'error', userId, error: result.error };
       }
     } catch (error) {
-      errorCount++;
       logger.error(`${functionName} Error processing user ${userId}:`, error);
+      return { status: 'error', userId, error };
     }
-  }
+  };
+
+  // 3. Procesar todos los usuarios en paralelo.
+  const results = await Promise.allSettled(usersSnapshot.docs.map(processUser));
+
+  const sentCount = results.filter(r => r.status === 'fulfilled' && r.value?.status === 'success').length;
+  const errorCount = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && r.value?.status === 'error')).length;
 
   logger.info(`${functionName} Job notification send completed.`, {
     processedUsers: usersSnapshot.docs.length,
@@ -185,4 +187,3 @@ export const cleanExpiredJobs = onSchedule(
     }
   }
 );
-

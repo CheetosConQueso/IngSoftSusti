@@ -9,11 +9,11 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
-    "serve": "firebase emulators:start --only functions",
-    "shell": "firebase functions:shell",
+    "serve": "npx firebase emulators:start --only functions",
+    "shell": "npx firebase functions:shell",
     "start": "npm run shell",
-    "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log",
+    "deploy": "npx firebase deploy --only functions",
+    "logs": "npx firebase functions:log",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write src"
   },
@@ -33,6 +33,7 @@
     "eslint": "^8.52.0",
     "eslint-config-prettier": "^8.8.0",
     "firebase-functions-test": "^3.0.0",
+    "firebase-tools": "^14.27.0",
     "husky": "^8.0.0",
     "lint-staged": "^13.2.0",
     "prettier": "^2.8.8",

@@ -10,7 +10,7 @@
     "build:web": "vite build",
     "build:functions": "cd functions && npm install --no-audit --no-fund && npm run build",
     "start:functions": "cd functions && npm run serve",
-    "deploy:functions": "cd functions && firebase deploy --only functions",
+    "deploy:functions": "cd functions && npm run deploy",
     "lint": "eslint . --ext .ts,.tsx,.js,.jsx",
     "format": "prettier --write ."
   },

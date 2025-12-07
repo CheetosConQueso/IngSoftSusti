@@ -3,32 +3,10 @@ import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 import { JobServiceClient, protos } from "@google-cloud/talent";
 
+import { JobListing, UserPreferences } from "./types";
+
 const db = admin.firestore();
 const talentClient = new JobServiceClient();
-// --- Interfaces (deberían estar en un archivo compartido, ej: /common/types.ts) ---
-
-interface JobListing {
-  id: string;
-  title: string;
-  company: string;
-  location: string;
-  salary?: { min: number; max: number; currency: string };
-  description?: string;
-  jobUrl: string;
-  source: string;
-  postedAt: admin.firestore.Timestamp;
-  lastValidatedAt?: admin.firestore.Timestamp;
-  employmentType?: string;
-  skills?: string[];
-  sourceId?: string;
-}
-
-interface UserPreferences {
-  keywords: string[];
-  minSalary: number;
-  locations: string[];
-  jobTypes: string[];
-}
 
 // --- 1. Agregador de Empleos (Job Aggregator) ---
 /**
@@ -72,20 +50,29 @@ export const jobAggregator = onSchedule("every 60 minutes", async (event) => {
       const batch = db.batch();
       let newJobsCount = 0;
 
-      for (const matchingJob of matchingJobs) {
+      const jobsFromAPI = matchingJobs.map(mj => mj.job).filter(Boolean);
+      const jobIdsFromAPI = jobsFromAPI.map(job => job!.requisitionId).filter(Boolean) as string[];
+
+      // 1. Consultar qué trabajos ya existen en una sola llamada
+      const existingJobsSnapshot = await db.collection("jobs").where("id", "in", jobIdsFromAPI).get();
+      const existingJobIds = new Set(existingJobsSnapshot.docs.map(doc => doc.id));
+
+      // 2. Filtrar para procesar solo los trabajos nuevos
+      const newMatchingJobs = matchingJobs.filter(matchingJob => {
+        const jobId = matchingJob.job?.requisitionId;
+        return jobId && !existingJobIds.has(jobId);
+      });
+
+      for (const matchingJob of newMatchingJobs) {
         const job = matchingJob.job;
-        if (!job || !job.requisitionId || !job.applicationInfo?.uris?.[0]) {
+        // La validación principal ya se hizo, pero mantenemos una por seguridad
+        if (!job?.requisitionId || !job.applicationInfo?.uris?.[0]) {
           continue;
         }
 
         const jobId = job.requisitionId;
-        if (!jobId) continue;
-
         const jobRef = db.collection("jobs").doc(jobId);
-        const doc = await jobRef.get();
 
-        // Solo agregar si el trabajo no existe en nuestra DB
-        if (!doc.exists) {
           const newJob: JobListing = {
             id: jobId,
             sourceId: jobId,
@@ -110,12 +97,11 @@ export const jobAggregator = onSchedule("every 60 minutes", async (event) => {
           };
           batch.set(jobRef, newJob);
           newJobsCount++;
-        }
       }
 
       await batch.commit();
-      logger.info(`Agregador completado. Se agregaron ${newJobsCount} nuevos trabajos.`);
-      return;
+      logger.info(`Agregador completado. Se encontraron ${matchingJobs.length} trabajos. Se agregaron ${newJobsCount} nuevos.`);
+
     } catch (error: any) {
       if (error.code === 7) {
         logger.error("Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada en tu proyecto de Google Cloud.");
@@ -142,36 +128,39 @@ export const jobValidator = onSchedule("every 30 minutes", async (event) => {
       return;
     }
 
-    const batch = db.batch();
-    let invalidJobsCount = 0;
+    const updateBatch = db.batch();
+    const deletionPromises: Promise<void>[] = [];
 
     for (const doc of snapshot.docs) {
       const job = doc.data() as JobListing;
       if (!job.jobUrl) continue;
+
       try {
         // Usamos fetch, que está disponible globalmente en el entorno de Node.js de Cloud Functions
         const res = await fetch(job.jobUrl, { method: "HEAD", signal: AbortSignal.timeout(5000) });
         // Si la URL es válida, actualiza la fecha de validación
         if (res.ok) {
-          batch.update(doc.ref, { lastValidatedAt: admin.firestore.Timestamp.now() });
+          updateBatch.update(doc.ref, { lastValidatedAt: admin.firestore.Timestamp.now() });
         } else {
           // Si la URL devuelve un error (404, 503, etc.), se considera inválida
           logger.warn(`Trabajo inválido (status ${res.status}): ${job.id}. Eliminando.`);
-          batch.delete(doc.ref);
-          invalidJobsCount++;
+          deletionPromises.push(deleteJobAndDanglingReferences(doc.id));
         }
       } catch (error) {
         // Si la URL no es alcanzable (timeout, DNS error, etc.), elimina la oferta
         logger.warn(`Trabajo inalcanzable (error de red): ${job.id}. Eliminando.`, error);
-        batch.delete(doc.ref);
-        invalidJobsCount++;
-        // NOTA: Aquí iría la lógica para eliminar las referencias en las subcolecciones de usuarios (fan-out delete).
+        deletionPromises.push(deleteJobAndDanglingReferences(doc.id));
       }
     }
 
-    await batch.commit();
-    if (invalidJobsCount > 0) {
-      logger.info(`Validador completado. Se eliminaron ${invalidJobsCount} trabajos inválidos.`);
+    // Ejecuta todas las actualizaciones y eliminaciones en paralelo
+    await Promise.all([
+      updateBatch.commit(),
+      ...deletionPromises,
+    ]);
+
+    if (deletionPromises.length > 0) {
+      logger.info(`Validador completado. Se eliminaron ${deletionPromises.length} trabajos inválidos y sus referencias.`);
     } else {
       logger.info("Validador completado. Todos los trabajos verificados son válidos.");
     }
@@ -179,6 +168,26 @@ export const jobValidator = onSchedule("every 30 minutes", async (event) => {
   });
 
 // --- 3. Motor de Recomendaciones (Recommendation Engine) ---
+
+/**
+ * Elimina un trabajo de la colección principal y busca y elimina todas las
+ * referencias a él en las subcolecciones 'saved_jobs' de los usuarios.
+ * Requiere un índice de Collection Group en Firestore:
+ * - Colección: saved_jobs
+ * - Campos: jobId (Ascendente)
+ */
+async function deleteJobAndDanglingReferences(jobId: string): Promise<void> {
+  const jobRef = db.collection("jobs").doc(jobId);
+  const savedJobsQuery = db.collectionGroup('saved_jobs').where('jobId', '==', jobId);
+  const savedJobsSnapshot = await savedJobsQuery.get();
+
+  const deleteBatch = db.batch();
+  deleteBatch.delete(jobRef); // Elimina el trabajo principal
+  savedJobsSnapshot.docs.forEach(doc => deleteBatch.delete(doc.ref)); // Elimina cada referencia
+
+  await deleteBatch.commit();
+  logger.info(`Fan-out delete para job ${jobId} completado. Se eliminaron ${savedJobsSnapshot.size} referencias.`);
+}
 
 /**
  * Se ejecuta una vez al día para generar recomendaciones personalizadas
@@ -189,25 +198,30 @@ export const recommendationEngine = onSchedule("every 24 hours", async (event) =
     const usersSnapshot = await db.collection("users").get();
     const jobsSnapshot = await db.collection("jobs").orderBy("postedAt", "desc").limit(500).get();
     const allJobs = jobsSnapshot.docs.map(doc => doc.data() as JobListing);
+ 
+    if (usersSnapshot.empty || jobsSnapshot.empty) {
+      logger.info("No users or jobs to process for recommendations.");
+      return;
+    }
 
-    for (const userDoc of usersSnapshot.docs) {
+    const processUserRecommendations = async (userDoc: admin.firestore.QueryDocumentSnapshot) => {
       const userId = userDoc.id;
       const prefs = userDoc.data()?.preferences as UserPreferences | undefined;
-
+ 
       if (!prefs) {
         logger.info(`Usuario ${userId} no tiene preferencias, saltando.`);
-        continue;
+        return;
       }
-
+ 
       const scoredJobs = allJobs
         .map((job) => ({
           job,
           score: calculateJobMatchScore(job, prefs),
         }))
-        .filter(({ score }) => score >= 0.4) // Umbral de 40%
+        .filter(({ score }) => score >= 0.4) // Threshold of 40%
         .sort(({ score: a }, { score: b }) => b - a)
         .slice(0, 20); // Top 20
-
+ 
       if (scoredJobs.length > 0) {
         const recommendation = {
           generatedAt: admin.firestore.Timestamp.now(),
@@ -215,9 +229,12 @@ export const recommendationEngine = onSchedule("every 24 hours", async (event) =
         };
         const today = new Date().toISOString().split("T")[0];
         await db.collection(`users/${userId}/recommendations`).doc(today).set(recommendation);
-        logger.info(`Recomendaciones generadas para el usuario ${userId}.`);
+        logger.info(`Recommendations generated for user ${userId}.`);
       }
-    }
+    };
+
+    await Promise.all(usersSnapshot.docs.map(processUserRecommendations));
+
     logger.info("Motor de recomendaciones completado.");
     return;
   });
@@ -237,20 +254,20 @@ function calculateJobMatchScore(job: JobListing, prefs: UserPreferences): number
 
   // 1. Coincidencia por palabras clave (50%)
   const jobText = `${job.title} ${job.description} ${(job.skills || []).join(" ")}`.toLowerCase();
-  const userKeywords = (prefs.keywords || []).map(k => k.toLowerCase()).filter(k => k.length > 1);
+  const userKeywords = (prefs.keywords || []).map((k: string) => k.toLowerCase()).filter((k: string) => k.length > 1);
 
   if (userKeywords.length > 0) {
-    const matchedKeywords = userKeywords.filter(keyword => jobText.includes(keyword));
+    const matchedKeywords = userKeywords.filter((keyword: string) => jobText.includes(keyword));
     score += (matchedKeywords.length / userKeywords.length) * weights.keywords;
   }
 
   // 2. Coincidencia por ubicación (30%)
   const jobLocation = job.location?.toLowerCase() || "";
-  const userLocations = (prefs.locations || []).map(l => l.toLowerCase()).filter(l => l.length > 0);
+  const userLocations = (prefs.locations || []).map((l: string) => l.toLowerCase()).filter((l: string) => l.length > 0);
 
   if (userLocations.length > 0) {
     const locationMatch = userLocations.some(
-      (loc) => jobLocation.includes(loc) || loc.includes("remote")
+      (loc: string) => jobLocation.includes(loc) || loc.includes("remote")
     );
     if (locationMatch) {
       score += weights.location;
