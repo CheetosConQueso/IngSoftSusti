@@ -3,16 +3,18 @@
  * Cada módulo (api, notifications) agrupa y exporta sus funciones.
  */
 
-import * as functions from 'firebase-functions';
+import { onRequest } from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import './core/firebase'; // Asegura que Firebase se inicialice una sola vez
 
 // Importa y re-exporta las funciones para que Firebase las detecte.
 export * from './api';
+export * from './jobs';
 export * from './notifications/email';
 // No es necesario exportar servicios, solo las funciones que se despliegan.
 
 // Función de prueba
-export const helloChapaTuChamba = functions.https.onRequest((req, res) => {
-  functions.logger.info('Hello logs!', { structuredData: true });
+export const helloChapaTuChamba = onRequest((req, res) => {
+  logger.info('Hello logs!', { structuredData: true });
   res.send('¡Hola desde las funciones de ChapaTuChamba! ✅');
 });

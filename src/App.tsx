@@ -56,7 +56,7 @@ const App: React.FC = () => {
         const role = currentUserSession.role;
         if (role === 'admin') setCurrentScreen('admin_dash');
         else if (role === 'recruiter') setCurrentScreen('recruiter_dash');
-        else setCurrentScreen('home');
+        else setCurrentScreen('student_home');
       } else {
         // Si no hay sesión, vuelve a la pantalla inicial
         setCurrentScreen('home');
@@ -247,8 +247,8 @@ const App: React.FC = () => {
         <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t h-16 flex justify-around items-center shadow-inner">
           {userRole === 'student' && (
             <>
-              <NavItemMobile screen="home" icon={Search} label="Buscar" />
-              <NavItemMobile screen="student_home" icon={Bookmark} label="Guardados" />
+              <NavItemMobile screen="student_home" icon={Search} label="Buscar" />
+              <NavItemMobile screen="saved" icon={Bookmark} label="Guardados" /> 
               <NavItemMobile screen="reports" icon={BarChart2} label="Reportes" />
               <NavItemMobile screen="profile" icon={User} label="Perfil" />
             </>

@@ -1,6 +1,7 @@
 import {
   collection,
   addDoc,
+  setDoc,
   query,
   where,
   getDocs,
@@ -11,6 +12,7 @@ import {
   orderBy,
   limit,
   Timestamp,
+  documentId,
   QueryConstraint,
 } from 'firebase/firestore';
 import { db, collections } from '../firebase/firebase';
@@ -40,24 +42,24 @@ export interface UserPreferences {
 }
 
 /**
- * Servicio para gestionar ofertas en Firestore
+ * Servicio para interactuar con las colecciones de trabajos en Firestore.
  */
 export class JobStorageService {
   /**
-   * Guarda una oferta en Firestore
+   * Guarda una referencia a una oferta de trabajo para un usuario.
    */
   async saveJob(job: JobListing, userId: string, notes?: string): Promise<string> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
-      const docRef = await addDoc(collection(db, collections.SAVED_JOBS), {
-        jobId: job.id,
+      const savedJobRef = doc(collection(db, `users/${userId}/saved_jobs`));
+      await setDoc(savedJobRef, {
+        jobId: job.id, // Referencia al ID del documento en la colección 'jobs'
         userId,
-        job,
         savedAt: Timestamp.now(),
         notes,
         applied: false,
       });
-      return docRef.id;
+      return savedJobRef.id;
     } catch (error) {
       console.error('Error guardando oferta:', error);
       throw error;
@@ -65,7 +67,8 @@ export class JobStorageService {
   }
 
   /**
-   * Obtiene todas las ofertas guardadas de un usuario
+   * Obtiene todas las ofertas guardadas de un usuario, realizando un "join"
+   * con la colección principal de trabajos.
    */
   async getSavedJobs(userId: string): Promise<SavedJob[]> {
     try {
@@ -73,17 +76,34 @@ export class JobStorageService {
         console.warn('[FIREBASE] DB not initialized - getSavedJobs');
         return [];
       }
+      // 1. Obtener las referencias de los trabajos guardados por el usuario
       const q = query(
-        collection(db, collections.SAVED_JOBS),
-        where('userId', '==', userId),
+        collection(db, `users/${userId}/saved_jobs`),
         orderBy('savedAt', 'desc')
       );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({
+      const savedJobsSnapshot = await getDocs(q);
+      const savedJobsRefs = savedJobsSnapshot.docs.map((doc) => ({
         id: doc.id,
-        ...doc.data(),
-      })) as SavedJob[];
+        ...(doc.data() as Omit<SavedJob, 'id' | 'job'>),
+      }));
+
+      if (savedJobsRefs.length === 0) return [];
+
+      // 2. Obtener los detalles completos de los trabajos desde la colección 'jobs'
+      const jobIds = savedJobsRefs.map((ref) => ref.jobId);
+      const jobsQuery = query(collection(db, collections.JOBS), where(documentId(), 'in', jobIds));
+      const jobsSnapshot = await getDocs(jobsQuery);
+      const jobsMap = new Map(jobsSnapshot.docs.map((doc) => [doc.id, doc.data() as JobListing]));
+
+      // 3. Combinar los datos
+      const savedJobs: SavedJob[] = savedJobsRefs
+        .map((savedRef) => {
+          const jobDetails = jobsMap.get(savedRef.jobId);
+          return jobDetails ? { ...savedRef, job: jobDetails } : null;
+        })
+        .filter((job): job is SavedJob => job !== null);
+
+      return savedJobs;
     } catch (error) {
       console.error('Error obteniendo ofertas guardadas:', error);
       return [];
@@ -91,23 +111,23 @@ export class JobStorageService {
   }
 
   /**
-   * Obtiene una oferta específica
+   * Obtiene una oferta guardada específica.
    */
-  async getSavedJob(savedJobId: string): Promise<SavedJob | null> {
+  async getSavedJob(savedJobId: string, userId: string): Promise<SavedJob | null> {
     try {
       if (!db) {
         console.warn('[FIREBASE] DB not initialized - getSavedJob');
         return null;
       }
-      const docRef = doc(db, collections.SAVED_JOBS, savedJobId);
-      const snapshot = await getDoc(docRef);
+      const savedJobRef = doc(db, `users/${userId}/saved_jobs`, savedJobId);
+      const savedJobSnap = await getDoc(savedJobRef);
 
-      if (!snapshot.exists()) return null;
+      if (!savedJobSnap.exists()) return null;
+      const savedJobData = savedJobSnap.data();
 
-      return {
-        id: snapshot.id,
-        ...snapshot.data(),
-      } as SavedJob;
+      const jobRef = doc(db, collections.JOBS, savedJobData.jobId);
+      const jobSnap = await getDoc(jobRef);
+      return jobSnap.exists() ? ({ id: savedJobSnap.id, ...savedJobData, job: jobSnap.data() } as SavedJob) : null;
     } catch (error) {
       console.error('Error obteniendo oferta:', error);
       return null;
@@ -117,10 +137,10 @@ export class JobStorageService {
   /**
    * Elimina una oferta guardada
    */
-  async removeSavedJob(savedJobId: string): Promise<void> {
+  async removeSavedJob(savedJobId: string, userId: string): Promise<void> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
-      await deleteDoc(doc(db, collections.SAVED_JOBS, savedJobId));
+      await deleteDoc(doc(db, `users/${userId}/saved_jobs`, savedJobId));
     } catch (error) {
       console.error('Error eliminando oferta guardada:', error);
       throw error;
@@ -130,10 +150,10 @@ export class JobStorageService {
   /**
    * Marca una oferta como aplicada
    */
-  async markAsApplied(savedJobId: string): Promise<void> {
+  async markAsApplied(savedJobId: string, userId: string): Promise<void> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
-      const docRef = doc(db, collections.SAVED_JOBS, savedJobId);
+      const docRef = doc(db, `users/${userId}/saved_jobs`, savedJobId);
       await updateDoc(docRef, {
         applied: true,
         appliedAt: Timestamp.now(),
@@ -147,10 +167,10 @@ export class JobStorageService {
   /**
    * Actualiza notas de una oferta
    */
-  async updateJobNotes(savedJobId: string, notes: string): Promise<void> {
+  async updateJobNotes(savedJobId: string, userId: string, notes: string): Promise<void> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
-      const docRef = doc(db, collections.SAVED_JOBS, savedJobId);
+      const docRef = doc(db, `users/${userId}/saved_jobs`, savedJobId);
       await updateDoc(docRef, { notes });
     } catch (error) {
       console.error('Error actualizando notas:', error);
@@ -167,22 +187,14 @@ export class JobStorageService {
   ): Promise<void> {
     try {
       if (!db) throw new Error('[FIREBASE] DB not initialized');
-      const userPrefsDoc = doc(db, collections.USERS, userId);
-      await updateDoc(userPrefsDoc, {
+      // Usamos setDoc con merge:true para crear o actualizar el documento.
+      const userDocRef = doc(db, collections.USERS, userId);
+      await setDoc(userDocRef, {
         preferences: {
           ...preferences,
           updatedAt: Timestamp.now(),
         },
-      }).catch(async () => {
-        // Si el documento no existe, crear uno nuevo
-        return await addDoc(collection(db, collections.USERS), {
-          userId,
-          preferences: {
-            ...preferences,
-            updatedAt: Timestamp.now(),
-          },
-        });
-      });
+      }, { merge: true });
     } catch (error) {
       console.error('Error guardando preferencias:', error);
       throw error;
@@ -215,43 +227,52 @@ export class JobStorageService {
   }
 
   /**
-   * Busca ofertas guardadas con filtros
+   * Busca ofertas en la colección central 'jobs' de Firestore.
+   * Esta función reemplaza la búsqueda en APIs externas.
    */
-  async searchSavedJobs(
-    userId: string,
+  async searchJobs(
     filters: {
       keyword?: string;
       location?: string;
       minSalary?: number;
-      applied?: boolean;
-    } = {}
-  ): Promise<SavedJob[]> {
+    } = {},
+    pageLimit: number = 20
+  ): Promise<JobListing[]> {
     try {
-      let jobs = await this.getSavedJobs(userId);
+      if (!db) return [];
 
-      // Aplicar filtros en memoria (Firestore tiene limitaciones)
+      const constraints: QueryConstraint[] = [];
+
+      // NOTA: Firestore no soporta búsquedas de texto completo (like '%keyword%') de forma nativa.
+      // Para una búsqueda por keyword real, se necesita un servicio como Algolia o Typesense.
+      // Aquí simulamos una búsqueda simple por tags o campos específicos si es posible.
+      // Por ahora, el filtrado por keyword se hará en el cliente o se omitirá en la query inicial.
+
+      if (filters.location) {
+        // Este índice debe ser creado en Firestore
+        constraints.push(where('location', '>=', filters.location.toLowerCase()));
+        constraints.push(where('location', '<=', filters.location.toLowerCase() + '\uf8ff'));
+      }
+      if (filters.minSalary) {
+        // Este índice debe ser creado en Firestore
+        constraints.push(where('salary.min', '>=', filters.minSalary));
+      }
+
+      constraints.push(orderBy('postedAt', 'desc'), limit(pageLimit));
+
+      const q = query(collection(db, collections.JOBS), ...constraints);
+      const snapshot = await getDocs(q);
+      let jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as JobListing));
+
+      // Filtrado por keyword en el cliente como solución temporal
       if (filters.keyword) {
         const kw = filters.keyword.toLowerCase();
         jobs = jobs.filter(
           (j) =>
-            j.job.title.toLowerCase().includes(kw) ||
-            j.job.company.toLowerCase().includes(kw) ||
-            j.job.description?.toLowerCase().includes(kw)
+            j.title.toLowerCase().includes(kw) ||
+            j.company.toLowerCase().includes(kw) ||
+            j.description?.toLowerCase().includes(kw)
         );
-      }
-
-      if (filters.location) {
-        jobs = jobs.filter((j) =>
-          j.job.location.toLowerCase().includes(filters.location!.toLowerCase())
-        );
-      }
-
-      if (filters.minSalary !== undefined) {
-        jobs = jobs.filter((j) => !j.job.salary || j.job.salary.min >= filters.minSalary!);
-      }
-
-      if (filters.applied !== undefined) {
-        jobs = jobs.filter((j) => j.applied === filters.applied);
       }
 
       return jobs;

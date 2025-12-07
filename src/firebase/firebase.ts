@@ -27,12 +27,12 @@ const env = (import.meta as any)?.env || {};
 
 // Configuración de Firebase - usa variables de entorno
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyAkJi-L2zJvVGLQNk8LqL8_YEZ7_KXv8Zs',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'chapatuchamba-cdd3a.firebaseapp.com',
-  projectId: env.VITE_FIREBASE_PROJECT_ID || 'chapatuchamba-cdd3a',
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'chapatuchamba-cdd3a.appspot.com',
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '449025667820',
-  appId: env.VITE_FIREBASE_APP_ID || '1:449025667820:web:abcd1234efgh5678ijkl9012',
+  apiKey: "AIzaSyBTFeZb2YghE21teJcC475Tm9a0ybfF2Xg",
+  authDomain: "chapatuchamba-cdd3a.firebaseapp.com",
+  projectId: "chapatuchamba-cdd3a",
+  storageBucket: "chapatuchamba-cdd3a.firebasestorage.app",
+  messagingSenderId: "640735978088",
+  appId: "1:640735978088:web:ae416ed336a03e41a5d1dd",
   measurementId: env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
