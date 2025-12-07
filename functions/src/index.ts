@@ -11,11 +11,20 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 import './core/firebase'; // Asegura que Firebase se inicialice una sola vez
 
-// Importa y re-exporta las funciones para que Firebase las detecte.
-export * from './api';
-export * from './jobs';
-export * from './notifications/email';
-// No es necesario exportar servicios, solo las funciones que se despliegan.
+/**
+ * --- CONFIGURACIÓN PARA DESARROLLO Y PRODUCCIÓN ---
+ * Para evitar consumir cuota de Firebase durante el desarrollo, puedes
+ * cambiar qué funciones se despliegan.
+ */
+
+// MODO DESARROLLO: Despliega solo el endpoint para ejecutar trabajos manualmente.
+export * from './dev';
+
+// MODO PRODUCCIÓN: Cuando quieras que los trabajos se ejecuten automáticamente,
+// comenta la línea de './dev' y descomenta las siguientes.
+// export * from './api';
+// export * from './jobs';
+// export * from './notifications/email';
 
 // Función de prueba
 export const helloChapaTuChamba = onRequest((req, res) => {

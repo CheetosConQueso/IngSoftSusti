@@ -8,16 +8,12 @@ import { JobListing, UserPreferences } from "./types";
 const db = admin.firestore();
 const talentClient = new JobServiceClient();
 
-// --- 1. Agregador de Empleos (Job Aggregator) ---
 /**
- * Se ejecuta cada hora para buscar nuevas ofertas de trabajo usando la API
- * de Google Cloud Talent Solution y las guarda en la colección `jobs`.
+ * Lógica principal para el agregador de empleos.
+ * Busca nuevas ofertas y las guarda en Firestore.
  */
-export const jobAggregator = onSchedule({
-    schedule: process.env.JOB_AGGREGATOR_SCHEDULE || "every 60 minutes",
-    memory: '512MiB'
-  }, async (event) => {
-    logger.info("Iniciando jobAggregator...");
+export async function runJobAggregator() {
+    logger.info("Iniciando runJobAggregator...");
     const projectId = process.env.GCLOUD_PROJECT;
     if (!projectId) {
       logger.error("GCLOUD_PROJECT no está definido. Saliendo.");
@@ -109,21 +105,26 @@ export const jobAggregator = onSchedule({
       if (error.code === 7) {
         logger.error("Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada en tu proyecto de Google Cloud.");
       }
-      logger.error("Error en jobAggregator:", error);
+      logger.error("Error en runJobAggregator:", error);
       return;
     }
-  });
-
-// --- 2. Validador de Empleos (Job Validator) ---
+}
 
 /**
- * Se ejecuta cada 30 minutos para verificar la validez de las URLs de las ofertas.
- * Si una URL no es válida (ej. devuelve 404), la oferta se elimina.
+ * Se ejecuta cada hora para buscar nuevas ofertas de trabajo usando la API
+ * de Google Cloud Talent Solution y las guarda en la colección `jobs`.
  */
-export const jobValidator = onSchedule({
-    schedule: process.env.JOB_VALIDATOR_SCHEDULE || "every 30 minutes"
-  }, async (event) => {
-    logger.info("Iniciando jobValidator...");
+export const jobAggregator = onSchedule({
+    schedule: process.env.JOB_AGGREGATOR_SCHEDULE || "every 60 minutes",
+    memory: '512MiB'
+  }, runJobAggregator);
+
+/**
+ * Lógica principal para el validador de empleos.
+ * Verifica la validez de las URLs y elimina las inválidas.
+ */
+export async function runJobValidator() {
+    logger.info("Iniciando runJobValidator...");
     const jobsRef = db.collection("jobs");
     // Valida los 25 trabajos más antiguos que no han sido validados
     const snapshot = await jobsRef.orderBy("lastValidatedAt", "asc").limit(25).get();
@@ -146,10 +147,14 @@ export const jobValidator = onSchedule({
         // Si la URL es válida, actualiza la fecha de validación
         if (res.ok) {
           updateBatch.update(doc.ref, { lastValidatedAt: admin.firestore.Timestamp.now() });
-        } else {
-          // Si la URL devuelve un error (404, 503, etc.), se considera inválida
+        } else if (res.status >= 400 && res.status < 500) {
+          // Si es un error del cliente (404, 410), la oferta ya no existe.
           logger.warn(`Trabajo inválido (status ${res.status}): ${job.id}. Eliminando.`);
           deletionPromises.push(deleteJobAndDanglingReferences(doc.id));
+        } else {
+          // Si es un error del servidor (5xx), no hacemos nada.
+          // Se reintentará en la próxima ejecución del validador.
+          logger.warn(`El servidor del trabajo ${job.id} devolvió un error temporal (status ${res.status}). Se reintentará más tarde.`);
         }
       } catch (error) {
         // Si la URL no es alcanzable (timeout, DNS error, etc.), elimina la oferta
@@ -170,9 +175,16 @@ export const jobValidator = onSchedule({
       logger.info("Validador completado. Todos los trabajos verificados son válidos.");
     }
     return;
-  });
+}
 
-// --- 3. Motor de Recomendaciones (Recommendation Engine) ---
+/**
+ * Se ejecuta cada 30 minutos para verificar la validez de las URLs de las ofertas.
+ * Si una URL no es válida (ej. devuelve 404), la oferta se elimina.
+ */
+export const jobValidator = onSchedule({
+    schedule: process.env.JOB_VALIDATOR_SCHEDULE || "every 30 minutes"
+  }, runJobValidator);
+
 
 /**
  * Elimina un trabajo de la colección principal y busca y elimina todas las
@@ -195,13 +207,11 @@ async function deleteJobAndDanglingReferences(jobId: string): Promise<void> {
 }
 
 /**
- * Se ejecuta una vez al día para generar recomendaciones personalizadas
- * para cada usuario y las guarda en `users/{userId}/recommendations`.
+ * Lógica principal para el motor de recomendaciones.
+ * Genera recomendaciones personalizadas para cada usuario.
  */
-export const recommendationEngine = onSchedule({
-    schedule: process.env.RECOMMENDATION_ENGINE_SCHEDULE || "every 24 hours"
-  }, async (event) => {
-    logger.info("Iniciando recommendationEngine...");
+export async function runRecommendationEngine() {
+    logger.info("Iniciando runRecommendationEngine...");
     const usersSnapshot = await db.collection("users").get();
     const jobsSnapshot = await db.collection("jobs").orderBy("postedAt", "desc").limit(500).get();
     const allJobs = jobsSnapshot.docs.map(doc => doc.data() as JobListing);
@@ -225,7 +235,10 @@ export const recommendationEngine = onSchedule({
           job,
           score: calculateJobMatchScore(job, prefs),
         }))
-        .filter(({ score }) => score >= 0.4) // Threshold of 40%
+        .filter(({ score }) => {
+          const threshold = parseFloat(process.env.RECOMMENDATION_SCORE_THRESHOLD || "0.4");
+          return score >= threshold;
+        })
         .sort(({ score: a }, { score: b }) => b - a)
         .slice(0, 20); // Top 20
  
@@ -244,8 +257,15 @@ export const recommendationEngine = onSchedule({
 
     logger.info("Motor de recomendaciones completado.");
     return;
-  });
+}
 
+/**
+ * Se ejecuta una vez al día para generar recomendaciones personalizadas
+ * para cada usuario y las guarda en `users/{userId}/recommendations`.
+ */
+export const recommendationEngine = onSchedule({
+    schedule: process.env.RECOMMENDATION_ENGINE_SCHEDULE || "every 24 hours"
+  }, runRecommendationEngine);
 
 /**
  * Calcula un score de coincidencia (0-1) entre una oferta y las preferencias del usuario.
@@ -253,10 +273,10 @@ export const recommendationEngine = onSchedule({
  */
 function calculateJobMatchScore(job: JobListing, prefs: UserPreferences): number {
   let score = 0;
-  const weights = {
-    keywords: 0.5,
-    location: 0.3,
-    salary: 0.2,
+  const weights = { // Los valores por defecto se usan si las variables de entorno no están definidas
+    keywords: parseFloat(process.env.RECOMMENDATION_WEIGHT_KEYWORDS || "0.5"),
+    location: parseFloat(process.env.RECOMMENDATION_WEIGHT_LOCATION || "0.3"),
+    salary: parseFloat(process.env.RECOMMENDATION_WEIGHT_SALARY || "0.2"),
   };
 
   // 1. Coincidencia por palabras clave (50%)

@@ -20,7 +20,7 @@ import { UserPreferencesDoc } from '../utils/types';
  * Procesa y envía notificaciones de empleo para una frecuencia de email dada.
  * @param {('daily' | 'weekly' | 'monthly')} frequency - La frecuencia de los correos.
  */
-async function processAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'monthly') {
+export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'monthly') {
   const db = admin.firestore();
   const functionName = `[EMAIL] [${frequency.toUpperCase()}]`;
 
@@ -126,7 +126,7 @@ export const sendJobNotifications = onSchedule(
     memory: '512MiB',
   },
   async () => {
-    await processAndSendJobNotifications('daily').catch((error) => {
+    await runProcessAndSendJobNotifications('daily').catch((error) => {
       logger.error('[EMAIL] [DAILY] Unhandled error in sendJobNotifications:', error);
     });
   }
@@ -143,7 +143,7 @@ export const sendWeeklyJobReport = onSchedule(
     memory: '512MiB',
   },
   async () => {
-    await processAndSendJobNotifications('weekly').catch((error) => {
+    await runProcessAndSendJobNotifications('weekly').catch((error) => {
       logger.error('[EMAIL] [WEEKLY] Unhandled error in sendWeeklyJobReport:', error);
     });
   }
@@ -160,11 +160,26 @@ export const sendMonthlyJobReport = onSchedule(
     memory: '512MiB',
   },
   async () => {
-    await processAndSendJobNotifications('monthly').catch((error) => {
+    await runProcessAndSendJobNotifications('monthly').catch((error) => {
       logger.error('[EMAIL] [MONTHLY] Unhandled error in sendMonthlyJobReport:', error);
     });
   }
 );
+
+/**
+ * Lógica principal para limpiar trabajos expirados.
+ */
+export async function runCleanExpiredJobs() {
+  try {
+    logger.info('[CLEANUP] Starting expired jobs cleanup task.');
+
+    const result = await JobCleanupService.deleteExpiredJobs();
+
+    logger.info('[CLEANUP] Expired jobs cleanup task finished.', result);
+  } catch (error) {
+    logger.error('[CLEANUP] Error during expired jobs cleanup:', error);
+  }
+}
 
 /**
  * Limpia periódicamente los trabajos expirados de la base de datos.
@@ -172,18 +187,8 @@ export const sendMonthlyJobReport = onSchedule(
  */
 export const cleanExpiredJobs = onSchedule(
   {
-    schedule: '0 3 * * *',
+    schedule: process.env.EMAIL_CLEANUP_SCHEDULE || '0 3 * * *',
     timeZone: 'America/New_York',
   },
-  async () => {
-    try {
-      logger.info('[CLEANUP] Starting expired jobs cleanup task.');
-
-      const result = await JobCleanupService.deleteExpiredJobs();
-
-      logger.info('[CLEANUP] Expired jobs cleanup task finished.', result);
-    } catch (error) {
-      logger.error('[CLEANUP] Error during expired jobs cleanup:', error);
-    }
-  }
+  runCleanExpiredJobs
 );
