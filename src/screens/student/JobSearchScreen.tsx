@@ -9,7 +9,7 @@ import {
   Mail,
   MoreVertical,
 } from 'lucide-react';
-import jobSearchService, { JobListing } from '@/services/jobSearchService';
+import { searchJobs, JobListing } from '@/services/jobSearchService';
 import emailNotificationService from '@/services/emailNotificationService';
 import jobStorageService from '@/services/jobStorageService';
 import Button from '@/components/Button';
@@ -51,7 +51,8 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
   const handleSearch = async () => {
     setLoading(true);
     try {
-      const results = await jobSearchService.searchJobs(query, location, 20);
+      const fullQuery = location ? `${query} in ${location}` : query;
+      const results = await searchJobs(fullQuery);
       setJobs(results);
     } catch (error) {
       console.error('Error en búsqueda:', error);
@@ -68,7 +69,7 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
           const saved = await jobStorageService.getSavedJobs(userEmail);
           const found = saved.find((s) => s.jobId === job.id);
           if (found) {
-            await jobStorageService.removeSavedJob(found.id);
+            await jobStorageService.removeSavedJob(found.id, userEmail);
           }
         } catch (err) {
           console.warn('No se pudo eliminar en backend, se actualizará UI de todos modos', err);
@@ -259,12 +260,12 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
                       {formatSalary(job.salary)}
                     </div>
                   )}
-                  {job.postedDate && (
+                  {job.postedAt && (
                     <div className="flex items-center text-gray-500 text-sm">
                       <Clock size={16} className="mr-2" />
                       Hace{' '}
                       {Math.floor(
-                        (Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24)
+                        (Date.now() - job.postedAt.getTime()) / (1000 * 60 * 60 * 24)
                       )}{' '}
                       días
                     </div>

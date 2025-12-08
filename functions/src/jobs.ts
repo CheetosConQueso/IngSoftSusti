@@ -1,4 +1,5 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import { logger } from 'firebase-functions';
 import { JobServiceClient, protos } from '@google-cloud/talent';
@@ -12,13 +13,40 @@ let talentClient: JobServiceClient | null = null;
 /**
  * Obtiene una instancia del cliente de Talent Solution, inicializándola solo si es necesario.
  */
-function getTalentClient(): JobServiceClient {
+export function getTalentClient(): JobServiceClient {
   if (talentClient === null) {
     talentClient = new JobServiceClient();
   }
   return talentClient;
 }
 
+/**
+ * Parsea la información de compensación de la respuesta de Cloud Talent Solution.
+ */
+function parseCompensation(
+  compInfo: protos.google.cloud.talent.v4.ICompensationInfo | null | undefined
+): { min: number; max: number; currency: string } | undefined {
+  const range = compInfo?.entries?.[0]?.range;
+  if (!range?.minCompensation && !range?.maxCompensation) {
+    return undefined;
+  }
+
+  const minComp = range.minCompensation;
+  const maxComp = range.maxCompensation;
+
+  const min = minComp ? Number(minComp.units || 0) + (minComp.nanos || 0) / 1_000_000_000 : 0;
+  const max = maxComp ? Number(maxComp.units || 0) + (maxComp.nanos || 0) / 1_000_000_000 : 0;
+
+  if (min === 0 && max === 0) {
+    return undefined;
+  }
+
+  return {
+    min,
+    max: max || min,
+    currency: minComp?.currencyCode || maxComp?.currencyCode || 'USD',
+  };
+}
 /**
  * Lógica principal para el agregador de empleos.
  * Busca nuevas ofertas y las guarda en Firestore.
@@ -61,24 +89,14 @@ export async function runJobAggregator() {
     }
 
     const batch = db.batch();
-    let newJobsCount = 0;
+    let jobsProcessedCount = 0;
 
-    const jobsFromAPI = matchingJobs.map((mj) => mj.job).filter(Boolean);
-    const jobIdsFromAPI = jobsFromAPI.map((job) => job!.requisitionId).filter(Boolean) as string[];
-
-    // 1. Consultar qué trabajos ya existen en una sola llamada
-    const existingJobsSnapshot = await db.collection('jobs').where('id', 'in', jobIdsFromAPI).get();
-    const existingJobIds = new Set(existingJobsSnapshot.docs.map((doc) => doc.id));
-
-    // 2. Filtrar para procesar solo los trabajos nuevos
-    const newMatchingJobs = matchingJobs.filter((matchingJob) => {
-      const jobId = matchingJob.job?.requisitionId;
-      return jobId && !existingJobIds.has(jobId);
-    });
-
-    for (const matchingJob of newMatchingJobs) {
+    // Itera sobre TODOS los trabajos encontrados.
+    // El método `batch.set()` con un ID de documento específico se encarga de
+    // crear el documento si no existe, o de sobrescribirlo por completo si ya existe.
+    // Esto asegura que los datos en Firestore siempre estén frescos.
+    for (const matchingJob of matchingJobs) {
       const job = matchingJob.job;
-      // La validación principal ya se hizo, pero mantenemos una por seguridad
       if (!job?.requisitionId || !job.applicationInfo?.uris?.[0]) {
         continue;
       }
@@ -102,6 +120,7 @@ export async function runJobAggregator() {
                 job.postingPublishTime.nanos || 0
               )
             : admin.firestore.Timestamp.now(),
+        salary: parseCompensation(job.compensationInfo),
         lastValidatedAt: admin.firestore.Timestamp.now(),
         // Los skills pueden venir en atributos custom o deben ser extraídos
         skills: [],
@@ -109,13 +128,13 @@ export async function runJobAggregator() {
           ? protos.google.cloud.talent.v4.EmploymentType[job.employmentTypes[0]]
           : 'NO_SPECIFIED',
       };
-      batch.set(jobRef, newJob);
-      newJobsCount++;
+      batch.set(jobRef, newJob); // `set` crea o sobrescribe el documento.
+      jobsProcessedCount++;
     }
 
     await batch.commit();
     logger.info(
-      `Agregador completado. Se encontraron ${matchingJobs.length} trabajos. Se agregaron ${newJobsCount} nuevos.`
+      `Agregador completado. Se procesaron (creado/actualizado) ${jobsProcessedCount} de ${matchingJobs.length} trabajos encontrados.`
     );
   } catch (error: any) {
     if (error.code === 7) {
@@ -356,3 +375,76 @@ export function calculateJobMatchScore(job: JobListing, prefs: UserPreferences):
 
   return Math.min(score, 1); // Normalizar a un máximo de 1
 }
+
+/**
+ * =============================================================================
+ * FUNCIÓN DE PRUEBA
+ * =============================================================================
+ */
+
+/**
+ * Endpoint de prueba para verificar la conexión con la API de Cloud Talent Solution.
+ * Al acceder a su URL, intentará una búsqueda de empleos y devolverá el resultado.
+ */
+export const probarConexionCTS = onRequest({ memory: '512MiB' }, async (req, res) => {
+  logger.info('Iniciando prueba de conexión con CTS API...');
+  const projectId = process.env.GCLOUD_PROJECT;
+  if (!projectId) {
+    const errorMsg = 'Error: GCLOUD_PROJECT no está definido en el entorno.';
+    logger.error(errorMsg);
+    res.status(500).send(errorMsg);
+    return;
+  }
+  const parent = `projects/${projectId}`;
+
+  try {
+    const client = getTalentClient();
+
+    const request = {
+      parent: parent,
+      requestMetadata: {
+        userId: 'api-test-function',
+        sessionId: `session-test-${Date.now()}`,
+        domain: 'careers.chapatuchamba.com',
+      },
+      jobQuery: {
+        query:
+          process.env.JOB_AGGREGATOR_QUERY || '("software developer" OR "ingeniero de software")',
+      },
+      jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_ID_ONLY,
+      pageSize: 10,
+    };
+
+    logger.info('Enviando solicitud a la API de Talent Solution...');
+    const [response] = await client.searchJobs(request);
+
+    // Mejora: Evitar 'as any' definiendo localmente el tipo esperado si la biblioteca no está actualizada.
+    type SearchJobsResponseWithTotal = protos.google.cloud.talent.v4.ISearchJobsResponse & {
+      estimatedTotalSize?: number;
+    };
+
+    const result = {
+      message: `Prueba exitosa. Se encontraron ${response.matchingJobs?.length || 0} trabajos.`,
+      // The 'estimatedTotalSize' property exists on the runtime object, but the type
+      // definitions might be out of sync. Casting to 'any' bypasses the compile-time
+      // check while allowing us to access the property.
+      estimatedTotalSize: (response as SearchJobsResponseWithTotal).estimatedTotalSize,
+    };
+
+    logger.info('Respuesta de la API:', result);
+    res.status(200).json(result);
+  } catch (error: any) {
+    logger.error('Error en la prueba de conexión con CTS API:', error);
+    if (error.code === 7) {
+      res
+        .status(500)
+        .send(
+          'Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada y que la cuenta de servicio de la función tenga los roles correctos (ej. "Cloud Talent Solution Job Seeker").'
+        );
+    } else {
+      res
+        .status(500)
+        .json({ message: 'Ocurrió un error al conectar con la API.', errorDetails: error });
+    }
+  }
+});

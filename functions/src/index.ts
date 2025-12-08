@@ -19,13 +19,14 @@ import './core/firebase'; // Asegura que Firebase se inicialice una sola vez
  */
 
 // MODO DESARROLLO: Despliega solo el endpoint para ejecutar trabajos manualmente.
-// export * from './dev';
+export * from './dev';
 
 // MODO PRODUCCIÓN: Cuando quieras que los trabajos se ejecuten automáticamente,
 // comenta la línea de './dev' y descomenta las siguientes.
-// export * from './api';
+export * from './api';
 export * from './jobs';
 export * from './notifications/email';
+export * from './admin'; // <-- AÑADIR ESTA LÍNEA
 
 // Función de prueba (ya usa la sintaxis v2 correcta)
 export const helloChapaTuChamba = onRequest((req, res) => {

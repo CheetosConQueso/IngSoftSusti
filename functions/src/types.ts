@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import * as admin from 'firebase-admin';
 
 /**
  * Representa una oferta de trabajo en la base de datos de Firestore.
@@ -7,7 +7,7 @@ export interface JobListing {
   id: string;
   title: string;
   company: string;
-  location:string;
+  location: string;
   salary?: { min: number; max: number; currency: string };
   description?: string;
   jobUrl: string;
@@ -17,6 +17,7 @@ export interface JobListing {
   employmentType?: string;
   skills?: string[];
   sourceId?: string;
+  status?: 'active' | 'archived' | 'expired'; // Estado para la administración
 }
 
 /**
@@ -26,5 +27,6 @@ export interface UserPreferences {
   keywords: string[];
   minSalary: number;
   locations: string[];
-  jobTypes: string[];
+  jobTypes?: string[];
+  notificationFrequency?: 'daily' | 'weekly' | 'none'; // Preferencia de notificación
 }

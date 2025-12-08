@@ -1,194 +1,244 @@
 /**
- * Funciones para el envío de notificaciones por email
- * Se ejecutan de forma programada o triggered
+ * Contiene toda la lógica para el envío de notificaciones por correo
+ * y la creación de notificaciones en la app.
  */
-
-import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
-
-import { ResendService } from '../services/resendService';
-import {
-  getValidCleanJobs,
-  saveEmailNotificationLog,
-} from '../services/firestoreService';
-import { JobMatchingService } from '../services/jobMatchingService';
-import { JobCleanupService } from '../services/jobCleanupService';
 import * as admin from 'firebase-admin';
-import { UserPreferencesDoc } from '../utils/types';
+import { logger } from 'firebase-functions';
+import { Resend } from 'resend';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { JobListing } from '../types';
+
+const db = admin.firestore();
+
+// Inicializa Resend. Deberías guardar tu API key en Firebase Secret Manager.
+// Para configurar el secreto, ejecuta:
+// firebase functions:secrets:set RESEND_API_KEY
+// Luego, en la configuración de la función, asegúrate de que tenga acceso al secreto.
+let resend: Resend | null = null;
 
 /**
- * Procesa y envía notificaciones de empleo para una frecuencia de email dada.
- * @param {('daily' | 'weekly' | 'monthly')} frequency - La frecuencia de los correos.
+ * Obtiene una instancia del cliente de Resend, inicializándola solo si es necesario.
+ * Esto evita inicializar el SDK en el scope global, lo que puede causar timeouts en el deploy.
  */
-export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'weekly' | 'monthly') {
-  const db = admin.firestore();
-  const functionName = `[EMAIL] [${frequency.toUpperCase()}]`;
+function getResendClient(): Resend | null {
+  // Solo inicializa si no lo ha hecho antes Y si la API key existe y es válida.
+  if (
+    resend === null &&
+    process.env.RESEND_API_KEY &&
+    process.env.RESEND_API_KEY !== 're_dev_placeholder'
+  ) {
+    resend = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resend;
+}
 
-  logger.info(`${functionName} Starting job notification send.`);
+/**
+ * Envía correos electrónicos usando Resend.
+ * NOTA: Para usarlo, necesitas instalar el SDK: `npm install resend`
+ */
+async function sendEmail(email: string, subject: string, htmlBody: string): Promise<void> {
+  const resendClient = getResendClient();
+  // Si el cliente no se pudo inicializar (falta API key), solo simula el envío.
+  if (!resendClient) {
+    logger.warn('Resend API key no configurada. Se simulará el envío de correo.');
+    logger.info(`(Simulación) Correo para: ${email}`);
+    logger.info(`(Simulación) Asunto: ${subject}`);
+    logger.info(`(Simulación) Cuerpo: ${htmlBody.substring(0, 200)}...`);
+    return Promise.resolve();
+  }
 
-  // 1. Obtener todos los usuarios para la frecuencia dada.
-  const usersSnapshot = await db.collection('users').where('preferences.emailFrequency', '==', frequency).get();
+  logger.info(`Enviando correo real vía Resend a: ${email}`);
+
+  try {
+    const { data, error } = await resendClient.emails.send({
+      from: 'ChapaTuChamba <onboarding@resend.dev>', // IMPORTANTE: Reemplaza con tu dominio verificado en Resend
+      to: [email],
+      subject: subject,
+      html: htmlBody,
+    });
+
+    if (error) {
+      throw error;
+    }
+
+    logger.info(`Correo enviado exitosamente a ${email}. ID: ${data?.id}`);
+  } catch (error) {
+    logger.error(`Error al enviar correo a ${email} usando Resend:`, error);
+    throw error; // Re-lanzamos el error para que la función que lo llamó sepa que falló.
+  }
+}
+
+/**
+ * Procesa y envía notificaciones de trabajos recomendados a los usuarios
+ * según la frecuencia especificada ('daily' o 'weekly').
+ */
+export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'weekly') {
+  logger.info(`Iniciando envío de notificaciones para frecuencia: ${frequency}`);
+
+  const usersSnapshot = await db
+    .collection('users')
+    .where('preferences.notificationFrequency', '==', frequency)
+    .get();
 
   if (usersSnapshot.empty) {
-    logger.info(`${functionName} No users for this frequency.`);
+    logger.info(`No hay usuarios suscritos a notificaciones ${frequency}.`);
     return;
   }
 
-  // 2. Obtener empleos válidos UNA SOLA VEZ.
-  const validJobs = await getValidCleanJobs(500);
-  if (validJobs.length === 0) {
-    logger.info(`${functionName} No valid jobs found to process.`);
-    return;
-  }
-
-  const processUser = async (userDoc: admin.firestore.QueryDocumentSnapshot) => {
+  for (const userDoc of usersSnapshot.docs) {
     const userId = userDoc.id;
     const userData = userDoc.data();
+    const userEmail = userData.email; // Asumiendo que guardas el email en el doc del usuario
 
-    if (!userData.preferences) {
-      logger.warn(`[EMAIL] User ${userId} has no preferences set, skipping.`);
-      return { status: 'skipped', reason: 'no_preferences' };
+    if (!userEmail) {
+      logger.warn(`Usuario ${userId} no tiene email, saltando notificación por correo.`);
+      continue;
     }
 
-    const preferences: UserPreferencesDoc = {
-      ...userData.preferences,
-      userId,
-    };
+    // 1. Obtener las últimas recomendaciones
+    const today = new Date().toISOString().split('T')[0];
+    const recommendationDoc = await db
+      .collection(`users/${userId}/recommendations`)
+      .doc(today)
+      .get();
 
-    try {
-      // 4. Realizar el matching de empleos.
-      const matchedJobs = validJobs
-        .map((job) => {
-          const { score, reasons } = JobMatchingService.calculateMatchScore(job, preferences);
-          return JobMatchingService.createMatchedJob(job, userId, score, reasons);
-        })
-        .filter((job) => job.matchScore >= 30); // Filtro mínimo de relevancia.
-
-      if (matchedJobs.length === 0) {
-        return { status: 'skipped', reason: 'no_matched_jobs' };
-      }
-
-      // 5. Ordenar y seleccionar los mejores empleos.
-      const topJobs = JobMatchingService.sortByScore(matchedJobs).slice(0, preferences.maxNotifications || 10);
-
-      // 6. Enviar el email.
-      const result = await ResendService.sendJobNotification(
-        preferences.notificationEmail,
-        topJobs,
-        userData.displayName || userData.email,
-        preferences.notificationFormat
-      );
-
-      if (result.success) {
-        // 7. Guardar el registro de la notificación.
-        await saveEmailNotificationLog({
-          userId,
-          userEmail: preferences.notificationEmail,
-          jobIds: topJobs.map((job) => job.id || ''),
-          jobCount: topJobs.length,
-          subject: `${topJobs.length} nuevas ofertas de trabajo para ti`,
-          sentAt: new Date(),
-          status: 'sent',
-          resendMessageId: result.messageId,
-        });
-        logger.info(`${functionName} Sent notification to user ${userId} with ${topJobs.length} jobs.`);
-        return { status: 'success', userId, jobsSent: topJobs.length };
-      } else {
-        logger.error(`${functionName} Failed to send notification to user ${userId}:`, result.error);
-        return { status: 'error', userId, error: result.error };
-      }
-    } catch (error) {
-      logger.error(`${functionName} Error processing user ${userId}:`, error);
-      return { status: 'error', userId, error };
+    if (!recommendationDoc.exists) {
+      logger.info(`No hay recomendaciones generadas hoy para el usuario ${userId}.`);
+      continue;
     }
-  };
 
-  // 3. Procesar todos los usuarios en paralelo.
-  const results = await Promise.allSettled(usersSnapshot.docs.map(processUser));
+    const recommendedJobs = recommendationDoc.data()?.jobs || [];
+    if (recommendedJobs.length === 0) {
+      logger.info(`La lista de recomendaciones para ${userId} está vacía.`);
+      continue;
+    }
 
-  const sentCount = results.filter(r => r.status === 'fulfilled' && r.value?.status === 'success').length;
-  const errorCount = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && r.value?.status === 'error')).length;
+    // 2. Obtener los detalles completos de los trabajos
+    const jobIds = recommendedJobs.map((rec: any) => rec.jobId).slice(0, 5); // Limitar a 5 para el email
+    const jobPromises = jobIds.map((id: string) => db.collection('jobs').doc(id).get());
+    const jobDocs = await Promise.all(jobPromises);
+    const jobs: JobListing[] = jobDocs
+      .filter((doc) => doc.exists)
+      .map((doc) => doc.data() as JobListing);
 
-  logger.info(`${functionName} Job notification send completed.`, {
-    processedUsers: usersSnapshot.docs.length,
-    sent: sentCount,
-    errors: errorCount,
-  });
+    if (jobs.length === 0) {
+      logger.info(`No se encontraron detalles para los trabajos recomendados a ${userId}.`);
+      continue;
+    }
+
+    // 3. Enviar notificación por correo
+    const emailSubject = `Tus empleos recomendados de hoy en ChapaTuChamba`;
+    const emailBody = `
+      <h1>¡Hola ${userData.displayName || 'crack'}!</h1>
+      <p>Aquí tienes los empleos que nuestro sistema ha encontrado para ti:</p>
+      <ul>
+        ${jobs
+          .map(
+            (job) =>
+              `<li><a href="${job.jobUrl}"><strong>${job.title}</strong> en ${job.company}</a></li>`
+          )
+          .join('')}
+      </ul>
+      <p>¡Mucha suerte en tu búsqueda!</p>
+    `;
+    await sendEmail(userEmail, emailSubject, emailBody);
+
+    // 4. Crear notificación en la app
+    const notificationId = db
+      .collection('users')
+      .doc(userId)
+      .collection('in_app_notifications')
+      .doc().id;
+    await db
+      .collection('users')
+      .doc(userId)
+      .collection('in_app_notifications')
+      .doc(notificationId)
+      .set({
+        id: notificationId,
+        title: 'Nuevos empleos recomendados',
+        body: `Hemos encontrado ${jobs.length} nuevas oportunidades para ti. ¡Revísalas ahora!`,
+        createdAt: admin.firestore.Timestamp.now(),
+        isRead: false,
+        jobIds: jobs.map((j) => j.id), // Guardar los IDs para enlazar en la app
+      });
+  }
+
+  logger.info(`Proceso de notificaciones (${frequency}) completado.`);
 }
 
 /**
- * Envía notificaciones de empleos a los usuarios según sus preferencias
- * Se ejecuta cada 6 horas y procesa únicamente a los usuarios con frecuencia 'daily'.
- */
-export const sendJobNotifications = onSchedule(
-  {
-    schedule: 'every 6 hours',
-    memory: '512MiB',
-  },
-  async () => {
-    await runProcessAndSendJobNotifications('daily').catch((error) => {
-      logger.error('[EMAIL] [DAILY] Unhandled error in sendJobNotifications:', error);
-    });
-  }
-);
-
-/**
- * Envía notificaciones de empleos a usuarios con preferencia 'weekly'.
- * Se ejecuta cada lunes a las 9 AM (hora de Nueva York).
- */
-export const sendWeeklyJobReport = onSchedule(
-  {
-    schedule: '0 9 * * MON', // Correct cron syntax for every Monday
-    timeZone: 'America/New_York', // Specify timezone
-    memory: '512MiB',
-  },
-  async () => {
-    await runProcessAndSendJobNotifications('weekly').catch((error) => {
-      logger.error('[EMAIL] [WEEKLY] Unhandled error in sendWeeklyJobReport:', error);
-    });
-  }
-);
-
-/**
- * Envía notificaciones de empleos a usuarios con preferencia 'monthly'.
- * Se ejecuta el primer día de cada mes a las 9 AM (hora de Nueva York).
- */
-export const sendMonthlyJobReport = onSchedule(
-  {
-    schedule: '0 9 1 * *',
-    timeZone: 'America/New_York',
-    memory: '512MiB',
-  },
-  async () => {
-    await runProcessAndSendJobNotifications('monthly').catch((error) => {
-      logger.error('[EMAIL] [MONTHLY] Unhandled error in sendMonthlyJobReport:', error);
-    });
-  }
-);
-
-/**
- * Lógica principal para limpiar trabajos expirados.
+ * Limpia notificaciones antiguas (ej. más de 30 días) para mantener la base de datos limpia.
  */
 export async function runCleanExpiredJobs() {
-  try {
-    logger.info('[CLEANUP] Starting expired jobs cleanup task.');
+  logger.info('Iniciando runCleanExpiredJobs para limpiar notificaciones antiguas...');
 
-    const result = await JobCleanupService.deleteExpiredJobs();
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const timestampThirtyDaysAgo = admin.firestore.Timestamp.fromDate(thirtyDaysAgo);
 
-    logger.info('[CLEANUP] Expired jobs cleanup task finished.', result);
-  } catch (error) {
-    logger.error('[CLEANUP] Error during expired jobs cleanup:', error);
+  const query = db
+    .collectionGroup('in_app_notifications')
+    .where('createdAt', '<', timestampThirtyDaysAgo);
+
+  const snapshot = await query.get();
+
+  if (snapshot.empty) {
+    logger.info('No hay notificaciones antiguas para eliminar.');
+    return;
   }
+
+  // Firestore batch writes are limited to 500 operations.
+  const batchArray: admin.firestore.WriteBatch[] = [];
+  batchArray.push(db.batch());
+  let operationCounter = 0;
+  let batchIndex = 0;
+
+  snapshot.docs.forEach((doc) => {
+    batchArray[batchIndex].delete(doc.ref);
+    operationCounter++;
+
+    if (operationCounter === 500) {
+      batchArray.push(db.batch());
+      batchIndex++;
+      operationCounter = 0;
+    }
+  });
+
+  await Promise.all(batchArray.map((batch) => batch.commit()));
+
+  logger.info(`Limpieza completada. Se eliminaron ${snapshot.size} notificaciones antiguas.`);
 }
 
 /**
- * Limpia periódicamente los trabajos expirados de la base de datos.
- * Se ejecuta una vez al día a las 3 AM.
+ * Se ejecuta todos los días para enviar resúmenes de empleos.
  */
-export const cleanExpiredJobs = onSchedule(
+export const dailyJobNotifications = onSchedule(
   {
-    schedule: process.env.EMAIL_CLEANUP_SCHEDULE || '0 3 * * *',
-    timeZone: 'America/New_York',
+    schedule: 'every day 09:00',
+    timeZone: 'America/Lima',
+  },
+  () => runProcessAndSendJobNotifications('daily')
+);
+
+/**
+ * Se ejecuta una vez a la semana para enviar resúmenes de empleos.
+ */
+export const weeklyJobNotifications = onSchedule(
+  {
+    schedule: 'every monday 09:00',
+    timeZone: 'America/Lima',
+  },
+  () => runProcessAndSendJobNotifications('weekly')
+);
+
+/**
+ * Se ejecuta una vez a la semana para limpiar notificaciones antiguas.
+ */
+export const weeklyCleanup = onSchedule(
+  {
+    schedule: 'every monday 03:00',
+    timeZone: 'America/Lima',
   },
   runCleanExpiredJobs
 );
