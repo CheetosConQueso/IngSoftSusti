@@ -1,5 +1,5 @@
 import { onRequest } from "firebase-functions/v2/https";
-import * as logger from "firebase-functions/logger";
+import { logger } from "firebase-functions";
 
 // Importar la lógica de los trabajos que queremos ejecutar manualmente
 import {
@@ -28,6 +28,14 @@ export const triggerJobs = onRequest({ cors: true }, async (req, res) => {
   const jobToRun = req.query.job as string;
   logger.info(`Petición manual para ejecutar el trabajo: ${jobToRun}`);
 
+  // --- Verificación de Seguridad ---
+  const secret = req.headers['x-trigger-secret'] || req.query.secret;
+  if (secret !== process.env.DEV_TRIGGER_SECRET) {
+    logger.warn(`Intento de ejecución no autorizado para el trabajo: ${jobToRun}`);
+    res.status(403).send("Error: No autorizado.");
+    return;
+  }
+
   try {
     switch (jobToRun) {
       case "aggregator":
@@ -51,9 +59,12 @@ export const triggerJobs = onRequest({ cors: true }, async (req, res) => {
         res.status(200).send(`OK: Limpieza de trabajos ejecutada.`);
         break;
       case "all":
-        await runJobAggregator();
-        await runJobValidator();
-        await runRecommendationEngine();
+        // Ejecutar los trabajos principales en paralelo para mayor eficiencia
+        await Promise.all([
+          runJobAggregator(),
+          runJobValidator(),
+          runRecommendationEngine(),
+        ]);
         res.status(200).send(`OK: Todos los trabajos principales ejecutados.`);
         break;
       default:

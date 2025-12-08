@@ -56,7 +56,7 @@ export class JobStorageService {
         jobId: job.id, // Referencia al ID del documento en la colección 'jobs'
         userId,
         savedAt: Timestamp.now(),
-        notes,
+        notes: notes || '',
         applied: false,
       });
       return savedJobRef.id;
