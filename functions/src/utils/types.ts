@@ -35,7 +35,7 @@ export interface RawJob {
   jobUrl?: string;
   postedDate?: Date;
   expiryDate?: Date;
-  rawData: Record<string, any>; // Datos originales de la fuente
+  rawData: Record<string, unknown>; // Datos originales de la fuente
   fetchedAt: Date;
   createdAt: Date;
 }

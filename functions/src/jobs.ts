@@ -72,7 +72,7 @@ export async function runJobAggregator() {
                 job.postingPublishTime.nanos || 0
               )
             : admin.firestore.Timestamp.now(),
-        salary: parseCompensation(job.compensationInfo),
+        salary: parseCompensation(job.compensationInfo) ?? undefined,
         lastValidatedAt: admin.firestore.Timestamp.now(),
         skills: [],
         employmentType: job.employmentTypes?.[0]
@@ -88,8 +88,8 @@ export async function runJobAggregator() {
     logger.info(
       `Agregador completado. Se procesaron (creado/actualizado) ${jobsProcessedCount} de ${matchingJobs.length} trabajos encontrados.`
     );
-  } catch (error: any) {
-    if (error.code === 7) {
+  } catch (error: unknown) {
+    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 7) {
       logger.error(
         'Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada en tu proyecto de Google Cloud.'
       );
@@ -136,7 +136,7 @@ export async function runJobValidator() {
           `El servidor del trabajo ${job.id} devolvió un error temporal (status ${res.status}). Se reintentará más tarde.`
         );
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.warn(`Trabajo inalcanzable (error de red): ${job.id}. Eliminando.`, error);
       await deleteJobAndDanglingReferences(doc.id);
     }
@@ -333,9 +333,9 @@ export const probarConexionCTS = onRequest({ memory: '512MiB' }, async (req, res
 
     logger.info('Respuesta de la API:', result);
     res.status(200).json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Error en la prueba de conexión con CTS API:', error);
-    if (error.code === 7) {
+    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 7) {
       res
         .status(500)
         .send(

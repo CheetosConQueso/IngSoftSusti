@@ -1,8 +1,6 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  BarChart3,
   TrendingUp,
-  Users,
   Briefcase,
   DollarSign,
   MapPin,
@@ -14,16 +12,12 @@ import marketAnalyticsService, { MarketAnalytics } from '@/services/marketAnalyt
 
 interface ReportsScreenProps {
   jobs?: JobOffer[];
-  userEmail?: string;
 }
 
 /**
  * Pantalla de reportes y análisis de mercado laboral
  */
-const ReportsScreen: React.FC<ReportsScreenProps> = ({
-  jobs = [],
-  userEmail = 'user@example.com',
-}) => {
+const ReportsScreen: React.FC<ReportsScreenProps> = ({ jobs = [] }) => {
   const [analytics, setAnalytics] = useState<MarketAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedTab, setSelectedTab] = useState<'overview' | 'skills' | 'companies' | 'locations'>(
@@ -116,7 +110,7 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setSelectedTab(tab.id as any)}
+              onClick={() => setSelectedTab(tab.id as 'overview' | 'skills' | 'companies' | 'locations')}
               className={`px-4 py-2 font-medium transition-colors ${
                 selectedTab === tab.id
                   ? 'text-blue-600 border-b-2 border-blue-600'
@@ -168,7 +162,7 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
               </h3>
               <div className="space-y-3">
                 {Object.entries(analytics.employmentTypeDistribution)
-                  .sort((a, b) => b[1] - a[1])
+                  .sort(([, countA], [, countB]) => countB - countA)
                   .map(([type, count]) => (
                     <div key={type}>
                       <div className="flex justify-between mb-1">
@@ -212,7 +206,7 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                       className="bg-gradient-to-r from-blue-500 to-indigo-500 h-3 rounded-full transition-all"
                       style={{
                         width: `${
-                          (skill.count / Math.max(...analytics.topSkills.map((s) => s.count))) * 100
+                          (skill.count / Math.max(1, ...analytics.topSkills.map((s) => s.count))) * 100
                         }%`,
                       }}
                     ></div>
@@ -245,11 +239,8 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                         <div
                           className="bg-blue-600 h-2 rounded-full"
                           style={{
-                            width: `${
-                              (company.count /
-                                Math.max(...analytics.topCompanies.map((c) => c.count))) *
-                              100
-                            }%`,
+                            width: `${(company.count /
+                                Math.max(1, ...analytics.topCompanies.map((c) => c.count))) * 100}%`,
                           }}
                         ></div>
                       </div>
@@ -268,7 +259,7 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
               Ubicaciones Más Activas
             </h3>
             <div className="space-y-4">
-              {analytics.jobsByLocation.map((location, index) => (
+              {analytics.jobsByLocation.map((location) => (
                 <div key={location.location}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
@@ -283,11 +274,8 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({
                     <div
                       className="bg-green-500 h-2 rounded-full transition-all"
                       style={{
-                        width: `${
-                          (location.count /
-                            Math.max(...analytics.jobsByLocation.map((l) => l.count))) *
-                          100
-                        }%`,
+                        width: `${(location.count /
+                            Math.max(1, ...analytics.jobsByLocation.map((l) => l.count))) * 100}%`,
                       }}
                     ></div>
                   </div>

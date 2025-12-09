@@ -4,9 +4,9 @@
  */
 
 export const ENV = {
-  isDevelopment: process.env.NODE_ENV === 'development',
-  isProduction: process.env.NODE_ENV === 'production',
-  isTesting: process.env.NODE_ENV === 'test',
+  isDevelopment: import.meta.env.DEV,
+  isProduction: import.meta.env.PROD,
+  isTesting: import.meta.env.MODE === 'test',
 };
 
 // Configuración de Firebase (se obtiene de variables de entorno)

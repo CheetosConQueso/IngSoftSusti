@@ -37,7 +37,7 @@ export const triggerJobs = onRequest({ memory: '512MiB' }, async (req, res) => {
           );
         break;
     }
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error running job ${jobName}:`, error);
     res.status(500).send(`Failed to run job: ${jobName}`);
   }

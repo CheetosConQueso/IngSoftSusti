@@ -1,11 +1,8 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  User,
   Mail,
   Phone,
   MapPin,
-  Briefcase,
-  Award,
   FileText,
   Upload,
   Save,
@@ -92,8 +89,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
         name: profile.fullName,
         headline: profile.bio,
         skills: skills.map((s) => s.name),
-        cvUrl: studentProfile?.cvUrl || null,
-      } as any);
+        cvUrl: studentProfile?.cvUrl || null
+      });
       setMessage('Perfil guardado correctamente');
       setIsEditing(false);
       setTimeout(() => setMessage(null), 2500);
@@ -166,7 +163,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as 'personal' | 'skills' | 'documents')}
               className={`px-4 py-2 font-medium transition-colors ${
                 activeTab === tab.id
                   ? 'text-blue-600 border-b-2 border-blue-600'
@@ -251,14 +248,31 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
                 />
               </div>
 
+              {message && (
+                <div
+                  className={`p-3 rounded-lg text-sm ${
+                    message.includes('Error')
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-green-100 text-green-700'
+                  }`}
+                >
+                  {message}
+                </div>
+              )}
+
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={handleSaveProfile}
-                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
+                  disabled={saving}
+                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2 disabled:bg-green-400 disabled:cursor-not-allowed"
                 >
-                  <Save size={18} />
-                  Guardar Cambios
+                  {saving ? (
+                    <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
+                  ) : (
+                    <Save size={18} />
+                  )}
+                  {saving ? 'Guardando...' : 'Guardar Cambios'}
                 </button>
                 <button
                   type="button"

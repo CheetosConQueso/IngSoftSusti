@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import jobStorageService from '@/services/jobStorageService';
+import { JobListing } from '@/services/jobSearchService';
 
 // Tipo genérico para trabajar con cualquier tipo de job
 interface JobWithId {
@@ -14,7 +15,7 @@ interface JobWithId {
   postedDate?: Date | string;
   employmentType?: string;
   skills?: string[];
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface RecommendationResult<T extends JobWithId = JobWithId> {
@@ -51,21 +52,24 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
       setError(null);
 
       try {
-        // Convertir a formato genérico si es necesario
-        const jobsForMatching = allJobs.map((job) => ({
+        // Convertir los trabajos al formato `JobListing` que espera el servicio de notificaciones.
+        // Esto asegura que propiedades requeridas como `location` y `jobUrl` siempre existan.
+        const jobsForMatching: JobListing[] = allJobs.map((job) => ({
           id: job.id,
           title: job.title,
           company: job.company,
           location: job.location || '',
-          salary: job.salary,
-          description: job.description,
+          jobUrl: job.jobUrl || '',
+          description: job.description || '',
           skills: job.skills || [],
           employmentType: job.employmentType,
+          // `JobListing` espera un objeto de salario, no un string.
+          salary: typeof job.salary === 'object' ? job.salary : undefined,
         }));
 
         const result = await jobStorageService.getRecentJobsForNotification(
           userId,
-          jobsForMatching as any,
+          jobsForMatching,
           matchThreshold
         );
 

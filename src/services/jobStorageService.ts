@@ -41,6 +41,15 @@ export interface UserPreferences {
   updatedAt: Timestamp;
 }
 
+export interface EmailHistoryLog {
+  id: string;
+  userId: string;
+  jobIds: string[];
+  status: 'sent' | 'failed';
+  messageId?: string;
+  sentAt: Timestamp;
+}
+
 /**
  * Servicio para interactuar con las colecciones de trabajos en Firestore.
  */
@@ -434,7 +443,7 @@ export class JobStorageService {
   /**
    * Obtiene historial de emails enviados
    */
-  async getEmailHistory(userId: string, limit_count: number = 10): Promise<any[]> {
+  async getEmailHistory(userId: string, limit_count: number = 10): Promise<EmailHistoryLog[]> {
     try {
       if (!db) {
         console.warn('[FIREBASE] DB not initialized - getEmailHistory');
@@ -448,10 +457,7 @@ export class JobStorageService {
       );
 
       const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
+      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as EmailHistoryLog));
     } catch (error) {
       console.error('Error obteniendo historial de emails:', error);
       return [];

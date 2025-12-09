@@ -1,5 +1,5 @@
 import { Heart, Zap } from 'lucide-react';
-import { useState, FC } from 'react';
+import React, { useState, FC } from 'react';
 
 interface RecommendedJobsCardProps {
   title: string;

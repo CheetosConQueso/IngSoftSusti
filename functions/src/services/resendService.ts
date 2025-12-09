@@ -3,7 +3,7 @@
  * Maneja notificaciones y reportes de empleos
  */
 
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { CleanJob } from '../utils/types';
 import { format as formatDate } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -67,8 +67,14 @@ export class ResendService {
         success: true,
         messageId: response.data.id,
       };
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message;
+    } catch (error: unknown) {
+      let errorMessage = 'An unknown error occurred';
+      if (isAxiosError(error)) {
+        errorMessage = error.response?.data?.message || error.message;
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+
       functions.logger.error('[RESEND] Error sending email:', {
         to: params.to,
         error: errorMessage,
@@ -102,7 +108,7 @@ export class ResendService {
         )}`,
         html: htmlContent,
       });
-    } catch (error) {
+    } catch (error: unknown) {
       functions.logger.error('[RESEND] Error sending job notification:', error);
       throw error;
     }
@@ -131,7 +137,7 @@ export class ResendService {
         )}`,
         html: htmlContent,
       });
-    } catch (error) {
+    } catch (error: unknown) {
       functions.logger.error('[RESEND] Error sending job report:', error);
       throw error;
     }

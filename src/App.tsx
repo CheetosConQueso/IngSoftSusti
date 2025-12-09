@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Home,
   BarChart2,
   Bell,
   Bookmark,
@@ -12,7 +11,7 @@ import {
   Briefcase,
   Search,
 } from 'lucide-react';
-import { Role, UserSession } from '@/types';
+import { Role } from '@/types';
 import { useFirebaseAuth } from '@/firebase/firebase';
 import { JobProvider } from '@/context/JobContext';
 
@@ -86,7 +85,7 @@ const App: React.FC = () => {
     label,
   }: {
     screen: Screen;
-    icon: any;
+    icon: React.ElementType;
     label: string;
   }) => (
     <button
@@ -111,7 +110,7 @@ const App: React.FC = () => {
     label,
   }: {
     screen: Screen;
-    icon: any;
+    icon: React.ElementType;
     label: string;
   }) => (
     <button

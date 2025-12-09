@@ -30,7 +30,7 @@ const PreferencesScreen: React.FC = () => {
         .filter(Boolean),
       experience,
     };
-    await updatePreferences(prefs as any);
+    await updatePreferences(prefs);
     setSaving(false);
   };
 

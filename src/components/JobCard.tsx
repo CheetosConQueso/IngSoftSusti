@@ -63,7 +63,8 @@ const JobCard: React.FC<JobCardProps> = ({ job }) => {
           <DollarSign size={16} className="mr-1 text-gray-400" />
           {formatSalary(job.salaryMin, job.salaryMax)}
         </span>
-        <span className={`text-xs font-bold px-3 py-1 rounded-full ${tagColor}`}>
+        <span className={`inline-flex items-center text-xs font-bold px-3 py-1 rounded-full ${tagColor}`}>
+          <Briefcase size={14} className="mr-1.5" />
           {job.contractType}
         </span>
         {job.postedAt && (

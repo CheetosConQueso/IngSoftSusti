@@ -1,17 +1,16 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import {
   collection,
+  CollectionReference,
   doc,
   setDoc,
   onSnapshot,
   addDoc,
   writeBatch,
   query,
-  where,
   orderBy,
   getDocs,
   QueryConstraint,
-  deleteDoc,
 } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { signOut } from 'firebase/auth';
@@ -31,6 +30,12 @@ interface JobFilters {
   location: string;
   contractType?: JobOffer['contractType'];
   minSalary?: number;
+}
+
+interface LocalUserData {
+  savedJobs?: string[];
+  preferences?: UserPreferences;
+  profile?: StudentProfile;
 }
 
 interface JobContextType {
@@ -83,7 +88,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
   const [isUserLoading, setIsUserLoading] = useState(true);
   const [currentFilters, setCurrentFilters] = useState<JobFilters>({ keyword: '', location: '' });
 
-  const seedDatabase = async (jobsRef: any) => {
+  const seedDatabase = async (jobsRef: CollectionReference) => {
     if (!db) return;
     try {
       // Use addDoc to ensure documents are created with unique IDs
@@ -102,19 +107,19 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
 
   const localStorageKey = (userId: string) => `ctc_local_user_${userId}`;
 
-  const readLocalData = (userId: string) => {
+  const readLocalData = (userId: string): LocalUserData | null => {
     try {
       const raw =
         typeof window !== 'undefined' ? localStorage.getItem(localStorageKey(userId)) : null;
       if (!raw) return null;
-      return JSON.parse(raw);
+      return JSON.parse(raw) as LocalUserData;
     } catch (e) {
       console.error('Error reading local data', e);
       return null;
     }
   };
 
-  const writeLocalData = (userId: string, data: any) => {
+  const writeLocalData = (userId: string, data: LocalUserData) => {
     try {
       if (typeof window !== 'undefined')
         localStorage.setItem(localStorageKey(userId), JSON.stringify(data));
@@ -204,7 +209,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     const userId = currentUserSession.uid;
     if (!db) {
       // load from local storage
-      const local = readLocalData(userId) || {};
+      const local: LocalUserData = readLocalData(userId) || {};
       setSavedJobs(local.savedJobs || []);
       setStudentProfile(
         local.profile || {
@@ -354,7 +359,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
         id: `local-${Date.now()}`,
         ...newJobData,
         postedAt: new Date().toISOString(),
-      } as any;
+      };
       setJobs((prev) => [newJob, ...prev]);
       return;
     }

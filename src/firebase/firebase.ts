@@ -11,7 +11,6 @@ import {
 } from 'firebase/auth';
 import { getFirestore, Firestore, doc, setDoc, getDoc } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getAnalytics, Analytics } from 'firebase/analytics';
 import { useEffect, useState, useRef } from 'react';
 import { UserSession, Role } from '../types';
 
@@ -19,11 +18,9 @@ let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let db: Firestore | undefined;
 let storage: FirebaseStorage | undefined;
-let analytics: Analytics | undefined;
 let appId: string = 'default-app-id';
 
 // Read Vite env safely (works in browser build and during SSR)
-const env = (import.meta as any)?.env || {};
 
 // Configuración de Firebase - usa variables de entorno
 const firebaseConfig = {
@@ -33,7 +30,6 @@ const firebaseConfig = {
   storageBucket: "chapatuchamba-cdd3a.firebasestorage.app",
   messagingSenderId: "640735978088",
   appId: "1:640735978088:web:ae416ed336a03e41a5d1dd",
-  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 // Initialize only in browser and if config looks valid
@@ -41,23 +37,16 @@ try {
   const hasApiKey = typeof firebaseConfig.apiKey === 'string' && firebaseConfig.apiKey.length > 0;
   const isBrowser = typeof window !== 'undefined';
   if (hasApiKey && isBrowser) {
-    app = initializeApp(firebaseConfig as any);
+    app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
     storage = getStorage(app);
-    if (firebaseConfig.measurementId) {
-      try {
-        analytics = getAnalytics(app);
-      } catch (e) {
-        console.warn('[FIREBASE] Analytics init failed:', e);
-      }
-    }
     appId = firebaseConfig.projectId || appId;
     console.log('[FIREBASE] Initialized using environment variables for chapatuchamba-cdd3a.');
-    (window as any).db = db;
-    (window as any).auth = auth;
-    (window as any).storage = storage;
-    (window as any).__app_id = appId;
+    window.db = db;
+    window.auth = auth;
+    window.storage = storage;
+    window.__app_id = appId;
   } else {
     if (!isBrowser) console.warn('[FIREBASE] Not initializing Firebase: non-browser environment.');
     else console.warn('[FIREBASE] Not initializing Firebase: missing configuration in env.');
@@ -67,12 +56,12 @@ try {
 }
 
 export const getPrivateCollectionPath = (userId: string, collectionName: string): string => {
-  const currentAppId = (typeof window !== 'undefined' && (window as any).__app_id) || appId;
+  const currentAppId = (typeof window !== 'undefined' && window.__app_id) || appId;
   return `/artifacts/${currentAppId}/users/${userId}/${collectionName}`;
 };
 
 export const getPublicCollectionPath = (collectionName: string): string => {
-  const currentAppId = (window as any).__app_id || appId;
+  const currentAppId = window.__app_id || appId;
   return `/artifacts/${currentAppId}/public/data/${collectionName}`;
 };
 
@@ -168,7 +157,7 @@ export const useFirebaseAuth = () => {
   return { currentUserSession, authLoading, userLogin, userLogout, db, auth, storage, appId };
 };
 
-export { db, auth, storage, analytics, appId };
+export { db, auth, storage, appId };
 
 // Nombres de colecciones usados por la app
 export const collections = {

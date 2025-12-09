@@ -26,7 +26,8 @@ const getAuthenticatedUid = async (req: {
   try {
     const decodedToken = await admin.auth().verifyIdToken(idToken);
     return decodedToken.uid;
-  } catch (error) {
+  } catch (error: unknown) {
+    logger.warn('Failed to verify auth token.', { error });
     return null;
   }
 };
@@ -96,7 +97,7 @@ app.post('/searchJobs', async (req: Request, res: Response) => {
       .filter(Boolean);
 
     res.status(200).json({ jobs });
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Error en la API searchJobs:', error);
     res.status(500).json({ error: 'Ocurrió un error al buscar los trabajos.' });
   }
@@ -122,7 +123,7 @@ app.post('/saveJob', async (req: Request, res: Response) => {
       savedAt: admin.firestore.Timestamp.now(),
     });
     res.status(200).json({ message: 'Trabajo guardado exitosamente.' });
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error al guardar el trabajo ${jobId} para el usuario ${uid}:`, error);
     res.status(500).json({ error: 'No se pudo guardar el trabajo.' });
   }
@@ -145,7 +146,7 @@ app.post('/unsaveJob', async (req: Request, res: Response) => {
     const savedJobRef = db.collection('users').doc(uid).collection('saved_jobs').doc(jobId);
     await savedJobRef.delete();
     res.status(200).json({ message: 'Trabajo eliminado de guardados.' });
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error al eliminar el trabajo ${jobId} para el usuario ${uid}:`, error);
     res.status(500).json({ error: 'No se pudo eliminar el trabajo.' });
   }
@@ -162,7 +163,7 @@ app.get('/getSavedJobs', async (req: Request, res: Response) => {
     const snapshot = await db.collection('users').doc(uid).collection('saved_jobs').get();
     const savedJobIds = snapshot.docs.map((doc) => doc.id);
     res.status(200).json({ savedJobIds });
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error al obtener trabajos guardados para el usuario ${uid}:`, error);
     res.status(500).json({ error: 'No se pudieron obtener los trabajos guardados.' });
   }
@@ -226,7 +227,7 @@ app.get('/admin/users', requireAdmin, async (req: Request, res: Response) => {
       })),
       nextPageToken: userRecords.pageToken,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error('Error listing users:', error);
     res.status(500).send('Error fetching user list.');
   }
@@ -242,7 +243,7 @@ app.get('/admin/jobs', requireAdmin, async (req: Request, res: Response) => {
       .get();
     const jobs = jobsSnapshot.docs.map((doc) => doc.data());
     res.status(200).json({ jobs });
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error listing jobs with status ${status}:`, error);
     res.status(500).send('Error fetching job list.');
   }

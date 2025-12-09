@@ -1,12 +1,13 @@
 import React from 'react';
 import { useJobs } from '@/context/JobContext';
+import { JobOffer } from '@/types';
 
 const NotificationsScreen: React.FC = () => {
   const { savedJobs, jobs } = useJobs();
 
   const savedJobItems = savedJobs
     .map((id) => jobs.find((j) => j.id === id))
-    .filter(Boolean) as any[];
+    .filter(Boolean) as JobOffer[];
 
   return (
     <div className="p-6">

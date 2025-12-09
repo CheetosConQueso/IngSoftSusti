@@ -1,6 +1,6 @@
 import './core/firebase';
 import { onInit } from 'firebase-functions/v2/core';
-import { initializeClients } from './core/clients';
+import initializeClients from './core/clients';
 
 onInit(initializeClients);
 
@@ -20,3 +20,5 @@ export {
   weeklyCleanup,
   handleJobNotificationRequest,
 } from './notifications/email';
+
+export { grantAdminRoleCallable } from './auth';

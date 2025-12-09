@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { JobListing } from './jobSearchService';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -19,8 +19,7 @@ export interface EmailNotification {
 export class EmailNotificationService {
   private resendApiKey = import.meta.env.VITE_RESEND_API_KEY || '';
   private resendBaseUrl = 'https://api.resend.com/emails';
-  private senderEmail =
-    (import.meta as any)?.env?.VITE_RESEND_SENDER || 'noreply@chapatuchamba.local';
+  private senderEmail = import.meta.env.VITE_RESEND_SENDER || 'noreply@chapatuchamba.local';
   private useSimulation = !this.resendApiKey;
 
   /**
@@ -64,11 +63,17 @@ export class EmailNotificationService {
         success: true,
         messageId: response.data.id,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error enviando email de notificación:', error);
+      let errorMessage = 'Ocurrió un error desconocido';
+      if (isAxiosError(error)) {
+        errorMessage = error.response?.data?.message || error.message;
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
       return {
         success: false,
-        error: error.response?.data?.message || error.message,
+        error: errorMessage,
       };
     }
   }
@@ -113,11 +118,17 @@ export class EmailNotificationService {
         success: true,
         messageId: response.data.id,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error enviando reporte:', error);
+      let errorMessage = 'Ocurrió un error desconocido';
+      if (isAxiosError(error)) {
+        errorMessage = error.response?.data?.message || error.message;
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
       return {
         success: false,
-        error: error.response?.data?.message || error.message,
+        error: errorMessage,
       };
     }
   }
@@ -154,7 +165,7 @@ export class EmailNotificationService {
                   : ''
               }
               <span style="background: #e0e7ff; color: #4338ca; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">
-                📅 Hace ${this.daysAgo(job.postedDate)} días
+                📅 Hace ${this.daysAgo(job.postedAt)} días
               </span>
             </div>
             <a href="${

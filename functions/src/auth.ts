@@ -5,6 +5,7 @@
 import { logger } from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { Request, Response, NextFunction } from 'express';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 
 /**
  * Middleware para verificar que el usuario autenticado tiene el rol de administrador.
@@ -30,7 +31,7 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
       res.status(403).send('Forbidden: User is not an admin.');
       return;
     }
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error('Error verifying admin token:', error);
     res.status(403).send('Forbidden: Invalid token.');
     return;
@@ -43,3 +44,30 @@ export async function grantAdminRole(email: string): Promise<void> {
   await admin.auth().setCustomUserClaims(user.uid, { admin: true });
   logger.info(`Successfully granted admin role to ${email}`);
 }
+
+/**
+ * Función Callable para permitir que un administrador conceda el rol de administrador a otro usuario.
+ */
+export const grantAdminRoleCallable = onCall(async (data, context) => {
+  // Asegurarse de que el usuario que llama es un administrador.
+  if (context.auth?.token.admin !== true) {
+    throw new HttpsError(
+      'permission-denied',
+      'Se requiere autenticación de administrador para realizar esta acción.'
+    );
+  }
+
+  const email = data.email;
+  if (!email || typeof email !== 'string') {
+    throw new HttpsError('invalid-argument', 'La función debe ser llamada con el argumento "email".');
+  }
+
+  try {
+    await grantAdminRole(email);
+    logger.info(`Admin role granted to ${email} by ${context.auth?.token.email}`);
+    return { success: true, message: `Rol de administrador concedido a ${email}.` };
+  } catch (error) {
+    logger.error(`Error granting admin role to ${email}:`, error);
+    throw new HttpsError('internal', 'Ocurrió un error al conceder el rol de administrador.');
+  }
+});

@@ -7,7 +7,6 @@ import {
   Clock,
   Bookmark,
   Mail,
-  MoreVertical,
 } from 'lucide-react';
 import { searchJobs, JobListing } from '@/services/jobSearchService';
 import emailNotificationService from '@/services/emailNotificationService';

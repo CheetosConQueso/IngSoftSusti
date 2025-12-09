@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   Plus,
   Edit2,
@@ -8,7 +8,6 @@ import {
   Briefcase,
   TrendingUp,
   MessageSquare,
-  ChevronDown,
   X,
   Save,
 } from 'lucide-react';
@@ -39,7 +38,6 @@ interface Application {
 const RecruiterDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'jobs' | 'applications'>('overview');
   const [showNewJobModal, setShowNewJobModal] = useState(false);
-  const [editingJob, setEditingJob] = useState<JobPosting | null>(null);
 
   const [jobs, setJobs] = useState<JobPosting[]>([
     {
@@ -213,7 +211,7 @@ const RecruiterDashboard: React.FC = () => {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as 'overview' | 'jobs' | 'applications')}
               className={`px-4 py-2 font-medium transition-colors ${
                 activeTab === tab.id
                   ? 'text-purple-600 border-b-2 border-purple-600'
@@ -400,7 +398,7 @@ const RecruiterDashboard: React.FC = () => {
                       <select
                         value={app.status}
                         onChange={(e) =>
-                          handleUpdateApplicationStatus(app.id, e.target.value as any)
+                          handleUpdateApplicationStatus(app.id, e.target.value as Application['status'])
                         }
                         className={`px-3 py-1 rounded text-sm font-semibold border-0 ${
                           app.status === 'pending'

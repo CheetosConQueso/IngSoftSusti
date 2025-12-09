@@ -21,7 +21,12 @@ export const syncJobsFromTalentSolution = functions.https.onRequest(async (req, 
     }
 
     // Obtiene parámetros
-    const { query, location, pageSize } = req.body || req.query;
+    // Se usa una aserción de tipo para evitar 'any' implícito de req.body.
+    const { query, location, pageSize } = (req.body || req.query) as {
+      query?: string;
+      location?: string;
+      pageSize?: string;
+    };
 
     functions.logger.info('[SYNC] Starting Talent Solution sync', {
       query,
@@ -35,7 +40,7 @@ export const syncJobsFromTalentSolution = functions.https.onRequest(async (req, 
     const rawJobs = await talentService.searchJobs({
       query: query || 'technology',
       location: location || 'USA',
-      pageSize: pageSize ? parseInt(pageSize as string) : 50,
+      pageSize: pageSize ? parseInt(pageSize) : 50,
     });
 
     functions.logger.info(`[SYNC] Found ${rawJobs.length} raw jobs`);
@@ -66,11 +71,12 @@ export const syncJobsFromTalentSolution = functions.https.onRequest(async (req, 
         cleanJobsSaved: cleanJobIds.length,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     functions.logger.error('[SYNC] Error during sync:', error);
+    const message = error instanceof Error ? error.message : 'Ocurrió un error desconocido.';
     res.status(500).json({
       error: 'Sync failed',
-      details: error.message,
+      details: message,
     });
   }
 });
@@ -95,11 +101,12 @@ export const getSyncStatus = functions.https.onRequest(async (req, res) => {
       lastSync: new Date(),
       message: 'Sync service is running',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     functions.logger.error('[SYNC] Error getting status:', error);
+    const message = error instanceof Error ? error.message : 'Ocurrió un error desconocido.';
     res.status(500).json({
       error: 'Failed to get status',
-      details: error.message,
+      details: message,
     });
   }
 });

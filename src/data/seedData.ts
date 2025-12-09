@@ -4,6 +4,7 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
   {
     title: 'Desarrollador Full Stack (Remoto)',
     companyName: 'GlobalTech Solutions',
+    company: 'GlobalTech Solutions',
     location: 'Remoto - Latinoamérica',
     salaryMin: 80000,
     salaryMax: 120000,
@@ -19,6 +20,7 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
   {
     title: 'Analista de Datos Senior',
     companyName: 'Data Insights',
+    company: 'Data Insights',
     location: 'Bogotá, Colombia',
     salaryMin: 60000,
     salaryMax: 90000,
@@ -34,6 +36,7 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
   {
     title: 'Diseñador UX/UI Junior',
     companyName: 'Creative Design Studio',
+    company: 'Creative Design Studio',
     location: 'Ciudad de México, México',
     salaryMin: 35000,
     salaryMax: 50000,
@@ -49,6 +52,7 @@ export const SEED_JOBS: Omit<JobOffer, 'id'>[] = [
   {
     title: 'Pasante de Ciberseguridad',
     companyName: 'Security First',
+    company: 'Security First',
     location: 'Remoto - Global',
     salaryMin: 18000,
     salaryMax: 24000,

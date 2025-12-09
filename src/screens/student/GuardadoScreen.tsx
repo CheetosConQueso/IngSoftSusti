@@ -1,10 +1,11 @@
 import React from 'react';
 import { useJobs } from '@/context/JobContext';
 import JobCard from '@/components/JobCard';
+import { JobOffer } from '@/types';
 
 const GuardadoScreen: React.FC = () => {
   const { savedJobs, jobs } = useJobs();
-  const savedList = savedJobs.map((id) => jobs.find((j) => j.id === id)).filter(Boolean) as any[];
+  const savedList = savedJobs.map((id) => jobs.find((j) => j.id === id)).filter(Boolean) as JobOffer[];
 
   return (
     <div className="p-6">

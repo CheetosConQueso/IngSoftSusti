@@ -120,15 +120,15 @@ class MarketAnalyticsService {
   /**
    * Extrae número de salario de diferentes formatos
    */
-  private extractSalaryNumber(salary: any): number {
+  private extractSalaryNumber(salary: JobOffer['salary']): number {
     if (!salary) return 0;
 
-    if (typeof salary === 'object' && 'min' in salary) {
+    if (typeof salary === 'object' && salary !== null) {
       return (salary.min + (salary.max || salary.min)) / 2;
     }
 
     if (typeof salary === 'string') {
-      const numbers = salary.match(/\d+(?:,\d+)?(?:\.\d+)?/g);
+      const numbers = (salary as string).match(/\d+(?:,\d+)?(?:\.\d+)?/g);
       if (numbers) {
         return parseInt(numbers[0].replace(/,/g, ''));
       }
@@ -181,7 +181,7 @@ class MarketAnalyticsService {
     };
 
     jobs.forEach((job) => {
-      const type = job.employmentType || job.contractType || 'Indefinido';
+      const type = job.contractType || 'Indefinido';
       const normalized = this.normalizeEmploymentType(type);
       distribution[normalized] = (distribution[normalized] || 0) + 1;
     });
@@ -242,9 +242,9 @@ class MarketAnalyticsService {
   private calculateAveragePostingAge(jobs: JobOffer[]): number {
     const now = new Date();
     const ages = jobs
-      .filter((job) => job.postedDate)
+      .filter((job) => job.postedAt)
       .map((job) => {
-        const posted = new Date(job.postedDate);
+        const posted = new Date(job.postedAt);
         return Math.floor((now.getTime() - posted.getTime()) / (1000 * 60 * 60 * 24));
       });
 

@@ -1,11 +1,12 @@
-import { FC, useState } from 'react';
+import React, { FC, useState } from 'react';
 import { Brain, TrendingUp, Loader } from 'lucide-react';
 import { useJobRecommendations } from '@/hooks/useJobRecommendations';
 import { RecommendedJobsCard } from '@/components/RecommendedJobsCard';
+import { JobOffer } from '@/types'; // Se asume que JobOffer está definido en @/types
 
 interface RecommendationsPanelProps {
   userId?: string;
-  jobs: any[]; // JobOffer o cualquier tipo con id, title, company, etc.
+  jobs: JobOffer[];
   onSaveJob?: (jobId: string) => void;
   onNavigateToJob?: (jobId: string) => void;
   savedJobIds?: Set<string>;
@@ -24,7 +25,7 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
   savedJobIds = new Set(),
   matchThreshold = 0.5,
 }) => {
-  const { recommendedJobs, scores, loading, error, matchPercentage } = useJobRecommendations(
+  const { recommendedJobs, scores, loading, error } = useJobRecommendations(
     userId,
     jobs,
     matchThreshold
@@ -32,7 +33,7 @@ export const RecommendationsPanel: FC<RecommendationsPanelProps> = ({
   const [selectedTab, setSelectedTab] = useState<'recommendations' | 'allJobs'>('recommendations');
 
   // Mostrar recomendaciones o todos los empleos
-  const displayedJobs = selectedTab === 'recommendations' ? recommendedJobs : jobs;
+  const displayedJobs: JobOffer[] = selectedTab === 'recommendations' ? recommendedJobs : jobs;
   const hasRecommendations = recommendedJobs.length > 0;
 
   if (loading) {

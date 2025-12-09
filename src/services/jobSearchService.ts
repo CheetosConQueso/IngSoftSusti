@@ -57,12 +57,18 @@ export const searchJobs = async (query: string, token?: string): Promise<JobList
 
     const data = await response.json();
 
+    // Tipo para el objeto de trabajo que viene de la API, donde `postedAt` es un objeto de timestamp.
+    type ApiJob = Omit<JobListing, 'postedAt'> & {
+      postedAt?: { seconds: number; nanoseconds: number };
+    };
+
     // Mapeamos los resultados para convertir el timestamp a un objeto Date del frontend
-    const formattedJobs = (data.jobs || []).map((job: any) => {
-      if (job.postedAt && job.postedAt.seconds) {
-        return { ...job, postedAt: new Date(job.postedAt.seconds * 1000) };
+    const formattedJobs: JobListing[] = (data.jobs || []).map((job: ApiJob) => {
+      const { postedAt, ...rest } = job;
+      if (postedAt && typeof postedAt.seconds === 'number') {
+        return { ...rest, postedAt: new Date(postedAt.seconds * 1000) };
       }
-      return job;
+      return rest;
     });
 
     console.log(`Búsqueda exitosa. Se recibieron ${formattedJobs.length} trabajos.`);

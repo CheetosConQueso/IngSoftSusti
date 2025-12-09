@@ -4,7 +4,6 @@
  */
 
 import { CleanJob, MatchedJob, UserPreferencesDoc } from '../utils/types';
-import * as functions from 'firebase-functions';
 
 export class JobMatchingService {
   /**

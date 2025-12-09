@@ -3,9 +3,14 @@
  * Busca empleos desde la API oficial de Google
  */
 
-import { JobServiceClient } from '@google-cloud/talent';
+import { JobServiceClient, protos } from '@google-cloud/talent';
 import { RawJob } from '../utils/types';
 import * as functions from 'firebase-functions';
+
+// Definir tipos para mayor claridad
+type IMatchingJob = protos.google.cloud.talent.v4.SearchJobsResponse.IMatchingJob;
+type IJob = protos.google.cloud.talent.v4.IJob;
+type EmploymentType = protos.google.cloud.talent.v4.EmploymentType;
 
 const TALENT_SOLUTION_PROJECT_ID = 'chapatuchamba-cdd3a'; // Tu project ID
 
@@ -32,54 +37,38 @@ export class TalentSolutionService {
   async searchJobs(params: TalentSolutionSearchParams): Promise<RawJob[]> {
     try {
       const parent = `projects/${this.projectId}`;
-
-      // Construye el filtro de búsqueda
-      const filters = [];
-
-      if (params.location) {
-        filters.push({
-          locations: {
-            values: [params.location],
-          },
-        });
-      }
-
-      if (params.query) {
-        filters.push({
-          query: params.query,
-        });
-      }
-
       // Realiza la búsqueda
       const request = {
         parent,
-        searchMode: 'JOB_SEARCH' as const,
         requestMetadata: {
-          userAgent: 'chapatuchamba/1.0',
-          locale: params.language || 'es',
+          userId: 'chapatuchamba-functions-search',
+          sessionId: `session-${Date.now()}`,
+          domain: 'careers.chapatuchamba.com',
         },
         jobQuery: {
           query: params.query || '',
+          languageCodes: [params.language || 'es'],
           locationFilters: params.location
             ? [
                 {
                   address: params.location,
-                  distanceInMiles: 50,
+                  distanceInMiles: 20,
                 },
               ]
             : [],
         },
         pageSize: params.pageSize || 50,
+        jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_FULL,
       };
 
-      const response = await this.client.searchJobs(request as any);
+      const [response] = await this.client.searchJobs(request);
 
-      if (!response[0] || !response[0].matchingJobs) {
+      if (!response || !response.matchingJobs) {
         return [];
       }
 
-      return this.formatTalentSolutionResults(response[0].matchingJobs);
-    } catch (error) {
+      return this.formatTalentSolutionResults(response.matchingJobs);
+    } catch (error: unknown) {
       functions.logger.error('[TALENT_SOLUTION] Error searching jobs:', error);
       throw error;
     }
@@ -88,67 +77,96 @@ export class TalentSolutionService {
   /**
    * Formatea los resultados de Google Cloud Talent Solution
    */
-  private formatTalentSolutionResults(jobs: any[]): RawJob[] {
-    return jobs.map((job: any) => ({
-      id: `talent-${job.job?.name?.split('/')?.pop() || Date.now()}`,
-      sourceId: 'google-talent-solution',
-      externalId: job.job?.name || '',
-      title: job.job?.title || 'Sin título',
-      company: job.job?.companyName || 'Empresa no especificada',
-      location: this.extractLocation(job.job?.locations) || 'No especificada',
-      description: job.job?.description?.substring(0, 2000),
-      salaryMin: job.job?.compensation?.entries?.[0]?.amount?.currencyCode
-        ? parseInt(job.job.compensation.entries[0].amount.amount)
-        : undefined,
-      salaryMax: job.job?.compensation?.entries?.[0]?.maxAmount
-        ? parseInt(job.job.compensation.entries[0].maxAmount)
-        : undefined,
-      salaryCurrency: job.job?.compensation?.entries?.[0]?.amount?.currencyCode || 'USD',
-      employmentType: this.mapEmploymentType(job.job?.employmentTypes?.[0]),
-      skills: job.job?.skillTypes?.map((s: any) => s.name) || [],
-      requirements: job.job?.qualifications || [],
-      jobUrl: job.job?.jobLink || job.job?.url || '',
-      postedDate: job.job?.postingPublishTime ? new Date(job.job.postingPublishTime) : new Date(),
-      expiryDate: job.job?.postingExpireTime ? new Date(job.job.postingExpireTime) : undefined,
-      rawData: job,
-      fetchedAt: new Date(),
-      createdAt: new Date(),
-    }));
+  private formatTalentSolutionResults(matchingJobs: IMatchingJob[]): RawJob[] {
+    return matchingJobs
+      .map((matchingJob: IMatchingJob) => {
+        if (!matchingJob.job) return null;
+        return this.formatSingleJob(matchingJob.job, matchingJob);
+      })
+      .filter((job): job is RawJob => job !== null);
   }
 
   /**
-   * Extrae la ubicación principal del trabajo
+   * Formatea un objeto de trabajo de la API de Talent Solution a nuestro tipo RawJob.
+   * Este método centraliza la lógica de formato para evitar la duplicación.
    */
-  private extractLocation(locations: any[]): string | undefined {
-    if (!locations || locations.length === 0) return undefined;
-    return locations[0]?.displayName || locations[0] || undefined;
+  private formatSingleJob(job: IJob, rawData: IMatchingJob | IJob): RawJob {
+    const compensationEntry = job.compensationInfo?.entries?.find(
+      (e) => e.type === protos.google.cloud.talent.v4.CompensationInfo.CompensationType.BASE
+    );
+
+    let salaryMin, salaryMax, salaryCurrency;
+    if (compensationEntry) {
+      if (compensationEntry.range) {
+        salaryMin = compensationEntry.range.minCompensation?.units;
+        salaryMax = compensationEntry.range.maxCompensation?.units;
+        salaryCurrency =
+          compensationEntry.range.minCompensation?.currencyCode ||
+          compensationEntry.range.maxCompensation?.currencyCode;
+      } else if (compensationEntry.amount) {
+        salaryMin = compensationEntry.amount.units;
+        salaryMax = salaryMin;
+        salaryCurrency = compensationEntry.amount.currencyCode;
+      }
+    }
+
+    return {
+      id: `talent-${job.name?.split('/')?.pop() || Date.now()}`,
+      sourceId: 'google-talent-solution',
+      externalId: job.name || '',
+      title: job.title || 'Sin título',
+      company: job.companyDisplayName || 'Empresa no especificada',
+      location: job.addresses?.[0] || 'No especificada',
+      ...(job.description && { description: job.description.substring(0, 2000) }),
+      ...(salaryMin && { salaryMin: Number(salaryMin) }),
+      ...(salaryMax && { salaryMax: Number(salaryMax) }),
+      ...(salaryCurrency && { salaryCurrency }),
+      employmentType: this.mapEmploymentType(job.employmentTypes?.[0]),
+      skills: [], // La API de Talent Solution no devuelve una lista de skills simple.
+      requirements: job.qualifications ? [job.qualifications] : [],
+      jobUrl: job.applicationInfo?.uris?.[0] || '',
+      postedDate: job.postingPublishTime
+        ? new Date(Number(job.postingPublishTime.seconds) * 1000)
+        : new Date(),
+      expiryDate: job.postingExpireTime
+        ? new Date(Number(job.postingExpireTime.seconds) * 1000)
+        : undefined,
+      rawData: rawData,
+      fetchedAt: new Date(),
+      createdAt: new Date(),
+    };
   }
 
   /**
    * Mapea tipos de empleo de Google a nuestro estándar
    */
-  private mapEmploymentType(type: string): RawJob['employmentType'] {
+  private mapEmploymentType(type: EmploymentType | null | undefined): RawJob['employmentType'] {
+    if (type === null || type === undefined) return undefined;
+    const typeString = protos.google.cloud.talent.v4.EmploymentType[type];
     const mapping: Record<string, RawJob['employmentType']> = {
       FULL_TIME: 'full-time',
       PART_TIME: 'part-time',
-      CONTRACT: 'contract',
+      CONTRACTOR: 'contract',
+      CONTRACT_TO_HIRE: 'contract',
       TEMPORARY: 'temporary',
       INTERN: 'internship',
+      PER_DIEM: 'temporary',
+      OTHER: undefined,
     };
-    return mapping[type?.toUpperCase()] || undefined;
+    return mapping[typeString] || undefined;
   }
 
   /**
    * Obtiene detalles completos de un trabajo específico
    */
-  async getJobDetails(jobName: string): Promise<any> {
+  async getJobDetails(jobName: string): Promise<IJob> {
     try {
       const request = {
         name: jobName,
       };
-      const response = await this.client.getJob(request);
-      return response[0];
-    } catch (error) {
+      const [response] = await this.client.getJob(request);
+      return response;
+    } catch (error: unknown) {
       functions.logger.error('[TALENT_SOLUTION] Error getting job details:', error);
       throw error;
     }
@@ -165,14 +183,21 @@ export class TalentSolutionService {
         pageSize,
       };
 
-      const response = await this.client.listJobs(request);
+      const [jobs] = await this.client.listJobs(request);
 
-      if (!response[0] || !Array.isArray(response[0])) {
+      if (!jobs || !Array.isArray(jobs)) {
         return [];
       }
 
-      return this.formatTalentSolutionResults(response[0] as any);
-    } catch (error) {
+      // Formatear IJob[] a RawJob[]
+      return jobs
+        .map((job: IJob): RawJob | null => {
+          if (!job) return null;
+          // Reutilizar la lógica de formato
+          return this.formatSingleJob(job, job);
+        })
+        .filter((job): job is RawJob => job !== null);
+    } catch (error: unknown) {
       functions.logger.error('[TALENT_SOLUTION] Error listing jobs:', error);
       throw error;
     }
