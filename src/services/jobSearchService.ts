@@ -1,8 +1,7 @@
-import { Timestamp } from 'firebase/firestore'; // O el tipo que uses en el frontend
-
-// NOTA: Reemplaza esta URL por la URL real de tu Cloud Function `searchJobs`.
-// La puedes encontrar en la consola de Firebase, en la sección de Functions.
-const SEARCH_JOBS_URL = 'https://searchjobs-zix257o34q-uc.a.run.app'; // <-- ¡REEMPLAZA ESTO!
+// La URL base de la API se obtiene de las variables de entorno de Vite.
+// Debes crear un archivo .env.local en la raíz de tu proyecto frontend con:
+// VITE_API_BASE_URL="https://api-zix257o34q-uc.a.run.app" (reemplaza con la URL de tu función 'api')
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export interface JobListing {
   id: string;
@@ -44,7 +43,7 @@ export const searchJobs = async (query: string, token?: string): Promise<JobList
   }
 
   try {
-    const response = await fetch(SEARCH_JOBS_URL, {
+    const response = await fetch(`${API_BASE_URL}/searchJobs`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ query }),
