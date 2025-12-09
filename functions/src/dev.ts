@@ -1,21 +1,8 @@
-/**
- * Contiene funciones para desarrollo y pruebas, como 'triggers' manuales
- * y funciones para poblar la base de datos (seeding).
- */
-
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import * as admin from 'firebase-admin';
 import { runJobAggregator, runJobValidator, runRecommendationEngine } from './jobs';
 import { runProcessAndSendJobNotifications, runCleanExpiredJobs } from './notifications/email';
 
-const db = admin.firestore();
-
-/**
- * Endpoint para ejecutar manualmente los trabajos programados.
- * Útil para depuración sin esperar a la ejecución programada.
- * Uso: /triggerJobs?job=aggregator
- */
 export const triggerJobs = onRequest({ memory: '512MiB' }, async (req, res) => {
   const jobName = req.query.job;
   logger.info(`Manual trigger request for job: ${jobName}`);

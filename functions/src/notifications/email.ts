@@ -1,44 +1,14 @@
-/**
- * Contiene toda la lógica para el envío de notificaciones por correo
- * y la creación de notificaciones en la app.
- */
 import * as admin from 'firebase-admin';
 import { logger } from 'firebase-functions';
-import { Resend } from 'resend';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { getResendClient } from '../core/clients';
 import { JobListing } from '../types';
 
 const db = admin.firestore();
 
-// Inicializa Resend. Deberías guardar tu API key en Firebase Secret Manager.
-// Para configurar el secreto, ejecuta:
-// firebase functions:secrets:set RESEND_API_KEY
-// Luego, en la configuración de la función, asegúrate de que tenga acceso al secreto.
-let resend: Resend | null = null;
-
-/**
- * Obtiene una instancia del cliente de Resend, inicializándola solo si es necesario.
- * Esto evita inicializar el SDK en el scope global, lo que puede causar timeouts en el deploy.
- */
-function getResendClient(): Resend | null {
-  // Solo inicializa si no lo ha hecho antes Y si la API key existe y es válida.
-  if (
-    resend === null &&
-    process.env.RESEND_API_KEY &&
-    process.env.RESEND_API_KEY !== 're_dev_placeholder'
-  ) {
-    resend = new Resend(process.env.RESEND_API_KEY);
-  }
-  return resend;
-}
-
-/**
- * Envía correos electrónicos usando Resend.
- * NOTA: Para usarlo, necesitas instalar el SDK: `npm install resend`
- */
 async function sendEmail(email: string, subject: string, htmlBody: string): Promise<void> {
   const resendClient = getResendClient();
-  // Si el cliente no se pudo inicializar (falta API key), solo simula el envío.
   if (!resendClient) {
     logger.warn('Resend API key no configurada. Se simulará el envío de correo.');
     logger.info(`(Simulación) Correo para: ${email}`);
@@ -47,11 +17,19 @@ async function sendEmail(email: string, subject: string, htmlBody: string): Prom
     return Promise.resolve();
   }
 
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  if (!fromEmail || fromEmail.includes('onboarding@resend.dev')) {
+    const errorMessage =
+      'La variable de entorno RESEND_FROM_EMAIL no está configurada correctamente. Debe ser un dominio verificado.';
+    logger.error(errorMessage);
+    throw new Error(errorMessage);
+  }
+
   logger.info(`Enviando correo real vía Resend a: ${email}`);
 
   try {
     const { data, error } = await resendClient.emails.send({
-      from: 'ChapaTuChamba <onboarding@resend.dev>', // IMPORTANTE: Reemplaza con tu dominio verificado en Resend
+      from: fromEmail,
       to: [email],
       subject: subject,
       html: htmlBody,
@@ -64,14 +42,15 @@ async function sendEmail(email: string, subject: string, htmlBody: string): Prom
     logger.info(`Correo enviado exitosamente a ${email}. ID: ${data?.id}`);
   } catch (error) {
     logger.error(`Error al enviar correo a ${email} usando Resend:`, error);
-    throw error; // Re-lanzamos el error para que la función que lo llamó sepa que falló.
+    throw error;
   }
 }
 
-/**
- * Procesa y envía notificaciones de trabajos recomendados a los usuarios
- * según la frecuencia especificada ('daily' o 'weekly').
- */
+interface RecommendedJob {
+  jobId: string;
+  score: number;
+}
+
 export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'weekly') {
   logger.info(`Iniciando envío de notificaciones para frecuencia: ${frequency}`);
 
@@ -88,14 +67,13 @@ export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'we
   for (const userDoc of usersSnapshot.docs) {
     const userId = userDoc.id;
     const userData = userDoc.data();
-    const userEmail = userData.email; // Asumiendo que guardas el email en el doc del usuario
+    const userEmail = userData.email;
 
     if (!userEmail) {
       logger.warn(`Usuario ${userId} no tiene email, saltando notificación por correo.`);
       continue;
     }
 
-    // 1. Obtener las últimas recomendaciones
     const today = new Date().toISOString().split('T')[0];
     const recommendationDoc = await db
       .collection(`users/${userId}/recommendations`)
@@ -113,8 +91,7 @@ export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'we
       continue;
     }
 
-    // 2. Obtener los detalles completos de los trabajos
-    const jobIds = recommendedJobs.map((rec: any) => rec.jobId).slice(0, 5); // Limitar a 5 para el email
+    const jobIds = recommendedJobs.map((rec: RecommendedJob) => rec.jobId).slice(0, 5);
     const jobPromises = jobIds.map((id: string) => db.collection('jobs').doc(id).get());
     const jobDocs = await Promise.all(jobPromises);
     const jobs: JobListing[] = jobDocs
@@ -126,24 +103,29 @@ export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'we
       continue;
     }
 
-    // 3. Enviar notificación por correo
-    const emailSubject = `Tus empleos recomendados de hoy en ChapaTuChamba`;
-    const emailBody = `
-      <h1>¡Hola ${userData.displayName || 'crack'}!</h1>
-      <p>Aquí tienes los empleos que nuestro sistema ha encontrado para ti:</p>
-      <ul>
-        ${jobs
-          .map(
-            (job) =>
-              `<li><a href="${job.jobUrl}"><strong>${job.title}</strong> en ${job.company}</a></li>`
-          )
-          .join('')}
-      </ul>
-      <p>¡Mucha suerte en tu búsqueda!</p>
-    `;
-    await sendEmail(userEmail, emailSubject, emailBody);
+    try {
+      const emailSubject = `Tus empleos recomendados de hoy en ChapaTuChamba`;
+      const emailBody = `
+        <h1>¡Hola ${userData.displayName || 'crack'}!</h1>
+        <p>Aquí tienes los empleos que nuestro sistema ha encontrado para ti:</p>
+        <ul>
+          ${jobs
+            .map(
+              (job) =>
+                `<li><a href="${job.jobUrl}"><strong>${job.title}</strong> en ${job.company}</a></li>`
+            )
+            .join('')}
+        </ul>
+        <p>¡Mucha suerte en tu búsqueda!</p>
+      `;
+      await sendEmail(userEmail, emailSubject, emailBody);
+    } catch (emailError) {
+      logger.error(
+        `No se pudo enviar el correo de notificación al usuario ${userId} (${userEmail}).`,
+        emailError
+      );
+    }
 
-    // 4. Crear notificación en la app
     const notificationId = db
       .collection('users')
       .doc(userId)
@@ -160,16 +142,13 @@ export async function runProcessAndSendJobNotifications(frequency: 'daily' | 'we
         body: `Hemos encontrado ${jobs.length} nuevas oportunidades para ti. ¡Revísalas ahora!`,
         createdAt: admin.firestore.Timestamp.now(),
         isRead: false,
-        jobIds: jobs.map((j) => j.id), // Guardar los IDs para enlazar en la app
+        jobIds: jobs.map((j) => j.id),
       });
   }
 
   logger.info(`Proceso de notificaciones (${frequency}) completado.`);
 }
 
-/**
- * Limpia notificaciones antiguas (ej. más de 30 días) para mantener la base de datos limpia.
- */
 export async function runCleanExpiredJobs() {
   logger.info('Iniciando runCleanExpiredJobs para limpiar notificaciones antiguas...');
 
@@ -188,7 +167,6 @@ export async function runCleanExpiredJobs() {
     return;
   }
 
-  // Firestore batch writes are limited to 500 operations.
   const batchArray: admin.firestore.WriteBatch[] = [];
   batchArray.push(db.batch());
   let operationCounter = 0;
@@ -210,9 +188,6 @@ export async function runCleanExpiredJobs() {
   logger.info(`Limpieza completada. Se eliminaron ${snapshot.size} notificaciones antiguas.`);
 }
 
-/**
- * Se ejecuta todos los días para enviar resúmenes de empleos.
- */
 export const dailyJobNotifications = onSchedule(
   {
     schedule: 'every day 09:00',
@@ -221,9 +196,6 @@ export const dailyJobNotifications = onSchedule(
   () => runProcessAndSendJobNotifications('daily')
 );
 
-/**
- * Se ejecuta una vez a la semana para enviar resúmenes de empleos.
- */
 export const weeklyJobNotifications = onSchedule(
   {
     schedule: 'every monday 09:00',
@@ -232,13 +204,19 @@ export const weeklyJobNotifications = onSchedule(
   () => runProcessAndSendJobNotifications('weekly')
 );
 
-/**
- * Se ejecuta una vez a la semana para limpiar notificaciones antiguas.
- */
 export const weeklyCleanup = onSchedule(
   {
     schedule: 'every monday 03:00',
     timeZone: 'America/Lima',
   },
   runCleanExpiredJobs
+);
+
+export const handleJobNotificationRequest = onMessagePublished(
+  'trigger-job-notifications',
+  async (event) => {
+    const { frequency = 'daily', triggeredBy = 'unknown' } = event.data.message.json;
+    logger.info(`Envío de notificaciones (${frequency}) activado manualmente por: ${triggeredBy}`);
+    await runProcessAndSendJobNotifications(frequency);
+  }
 );
