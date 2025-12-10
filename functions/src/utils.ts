@@ -1,9 +1,8 @@
-import { protos } from '@google-cloud/talent';
+import type { protos } from '@google-cloud/talent';
 
 // Alias de tipo para mayor claridad
 type ICompensationInfo = protos.google.cloud.talent.v4.ICompensationInfo;
-type ICompensationUnit =
-  protos.google.cloud.talent.v4.CompensationInfo.CompensationUnit;
+type ICompensationUnit = protos.google.cloud.talent.v4.CompensationInfo.CompensationUnit;
 type IMoney = protos.google.type.IMoney;
 
 export interface Compensation {
@@ -35,7 +34,8 @@ const moneyToNumber = (money: IMoney | null | undefined): number => {
  * @returns El string del período correspondiente o null.
  */
 const mapCompensationUnitToPeriod = (
-  unit: ICompensationUnit | string | null | undefined
+  unit: ICompensationUnit | string | null | undefined,
+  protosObj: typeof protos
 ): Compensation['period'] | null => {
   if (unit === null || unit === undefined) {
     return null;
@@ -43,7 +43,7 @@ const mapCompensationUnitToPeriod = (
   // El 'unit' puede venir como el número del enum o como el string del enum.
   const unitString =
     typeof unit === 'number'
-      ? protos.google.cloud.talent.v4.CompensationInfo.CompensationUnit[unit]
+      ? protosObj.google.cloud.talent.v4.CompensationInfo.CompensationUnit[unit]
       : unit;
 
   switch (unitString) {
@@ -66,12 +66,14 @@ const mapCompensationUnitToPeriod = (
  * @param compensationInfo Los datos de compensación brutos de la API.
  * @returns Un objeto de compensación estructurado o null.
  */
-export const parseCompensation = (
+export const parseCompensation = async (
   compensationInfo: ICompensationInfo | null | undefined
-): Compensation | null => {
+): Promise<Compensation | null> => {
   if (!compensationInfo?.entries || compensationInfo.entries.length === 0) {
     return null;
   }
+
+  const { protos } = await import('@google-cloud/talent');
 
   const baseCompensationEntry = compensationInfo.entries.find(
     (entry) =>
@@ -81,7 +83,7 @@ export const parseCompensation = (
 
   if (!baseCompensationEntry) return null;
 
-  const period = mapCompensationUnitToPeriod(baseCompensationEntry.unit);
+  const period = mapCompensationUnitToPeriod(baseCompensationEntry.unit, protos);
   if (!period) return null;
 
   if (baseCompensationEntry.range) {

@@ -1,8 +1,7 @@
 {
   "projects": {
     "default": "job-match-app",
-    "production": "job-match-production",
-    "chapatuchamba-cdd3a": "chapatuchamba-cdd3a"
+    "production": "job-match-production"
   },
   "targets": {
     "job-match-app": {

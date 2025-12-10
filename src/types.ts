@@ -1,6 +1,16 @@
 // --- Tipos de Autenticación y Usuario ---
 export type Role = 'student' | 'admin' | 'recruiter' | null;
 
+export type Screen = // Se ha simplificado: 'home' se gestiona implícitamente por 'student_home' o la pantalla de login
+  | 'reports'
+  | 'student_home'
+  | 'notifications'
+  | 'saved'
+  | 'profile'
+  | 'preferences'
+  | 'admin_dash'
+  | 'recruiter_dash';
+
 export interface UserSession {
   uid: string;
   email: string;

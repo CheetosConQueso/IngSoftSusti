@@ -21,10 +21,11 @@
     "@google-cloud/pubsub": "^5.2.0",
     "@google-cloud/talent": "^7.1.1",
     "cors": "^2.8.5",
+    "date-fns": "^4.1.0",
     "express": "^5.2.1",
     "firebase-admin": "^13.6.0",
     "firebase-functions": "^7.0.1",
-    "resend": "^6.5.2"
+    "resend": "^6.6.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

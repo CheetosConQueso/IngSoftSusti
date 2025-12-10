@@ -29,5 +29,12 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "include": [
+    "src",
+    "vite.config.ts",
+    "eslint.config.js",
+    "tailwind.config.js",
+    "lint-staged.config.js"
+  ]
 }

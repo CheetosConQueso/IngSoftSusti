@@ -3,13 +3,12 @@ import cors from 'cors';
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { getTalentClient } from './core/clients';
-import { protos } from '@google-cloud/talent';
-import * as admin from 'firebase-admin';
 import { PubSub } from '@google-cloud/pubsub';
+import * as admin from 'firebase-admin';
+import { db } from './core/firebase';
 import { requireAdmin } from './auth';
 import { parseCompensation } from './utils';
 
-const db = admin.firestore();
 const pubsub = new PubSub();
 
 const allowedOrigins = ['http://localhost:3000', 'http://192.168.133.79:3000'];
@@ -58,6 +57,7 @@ app.post('/searchJobs', async (req: Request, res: Response) => {
 
   try {
     const uid = await getAuthenticatedUid(req);
+    const { protos } = await import('@google-cloud/talent');
 
     const client = getTalentClient();
 
@@ -77,24 +77,28 @@ app.post('/searchJobs', async (req: Request, res: Response) => {
 
     const [response] = await client.searchJobs(request);
 
-    const jobs = (response.matchingJobs || [])
-      .map((matchingJob) => {
-        const job = matchingJob.job;
-        if (!job?.requisitionId || !job.applicationInfo?.uris?.[0]) {
-          return null;
-        }
-        return {
-          id: job.requisitionId,
-          title: job.title || 'Sin Título',
-          company: job.companyDisplayName || 'Empresa Desconocida',
-          location: job.addresses?.[0] || 'Ubicación no especificada',
-          description: job.description || '',
-          jobUrl: job.applicationInfo.uris[0],
-          postedAt: job.postingPublishTime,
-          salary: parseCompensation(job.compensationInfo),
-        };
-      })
-      .filter(Boolean);
+    const jobPromises = (response.matchingJobs || []).map(async (matchingJob) => {
+      const job = matchingJob.job;
+      if (!job?.requisitionId || !job.applicationInfo?.uris?.[0]) {
+        return null;
+      }
+      const salary = await parseCompensation(job.compensationInfo);
+      return {
+        id: job.requisitionId,
+        title: job.title || 'Sin Título',
+        company: job.companyDisplayName || 'Empresa Desconocida',
+        location: job.addresses?.[0] || 'Ubicación no especificada',
+        description: job.description || '',
+        jobUrl: job.applicationInfo.uris[0],
+        postedAt: job.postingPublishTime,
+        salary: salary,
+      };
+    });
+
+    const resolvedJobs = await Promise.all(jobPromises);
+    const jobs = resolvedJobs.filter(
+      (job): job is NonNullable<typeof job> => job !== null
+    );
 
     res.status(200).json({ jobs });
   } catch (error: unknown) {

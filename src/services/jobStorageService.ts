@@ -15,8 +15,7 @@ import {
   documentId,
   QueryConstraint,
 } from 'firebase/firestore';
-import { db, collections } from '../firebase/firebase';
-import { JobListing } from './jobSearchService';
+import { db, collections, JobListing } from '../firebase/firebase';
 
 export interface SavedJob {
   id: string;
@@ -102,7 +101,12 @@ export class JobStorageService {
       const jobIds = savedJobsRefs.map((ref) => ref.jobId);
       const jobsQuery = query(collection(db, collections.JOBS), where(documentId(), 'in', jobIds));
       const jobsSnapshot = await getDocs(jobsQuery);
-      const jobsMap = new Map(jobsSnapshot.docs.map((doc) => [doc.id, doc.data() as JobListing]));
+      const jobsMap = new Map(jobsSnapshot.docs.map((doc) => {
+        const data = doc.data();
+        const postedAt = data.postedAt instanceof Timestamp ? data.postedAt.toDate() : data.postedAt;
+        const jobListing: JobListing = { ...data, id: doc.id, postedAt } as JobListing;
+        return [doc.id, jobListing];
+      }));
 
       // 3. Combinar los datos
       const savedJobs: SavedJob[] = savedJobsRefs
@@ -136,7 +140,13 @@ export class JobStorageService {
 
       const jobRef = doc(db, collections.JOBS, savedJobData.jobId);
       const jobSnap = await getDoc(jobRef);
-      return jobSnap.exists() ? ({ id: savedJobSnap.id, ...savedJobData, job: jobSnap.data() } as SavedJob) : null;
+      if (jobSnap.exists()) {
+        const jobData = jobSnap.data();
+        const postedAt = jobData.postedAt instanceof Timestamp ? jobData.postedAt.toDate() : jobData.postedAt;
+        const jobDetails: JobListing = { ...jobData, id: jobSnap.id, postedAt } as JobListing;
+        return { id: savedJobSnap.id, ...savedJobData, job: jobDetails } as SavedJob;
+      }
+      return null;
     } catch (error) {
       console.error('Error obteniendo oferta:', error);
       return null;
@@ -252,10 +262,18 @@ export class JobStorageService {
 
       const constraints: QueryConstraint[] = [];
 
-      // NOTA: Firestore no soporta búsquedas de texto completo (like '%keyword%') de forma nativa.
-      // Para una búsqueda por keyword real, se necesita un servicio como Algolia o Typesense.
-      // Aquí simulamos una búsqueda simple por tags o campos específicos si es posible.
-      // Por ahora, el filtrado por keyword se hará en el cliente o se omitirá en la query inicial.
+      // MEJORA DE BÚSQUEDA: Se utiliza un campo `_searchKeywords` que debe existir en los documentos de Firestore.
+      // Este campo debe ser un array de strings con todas las palabras clave relevantes en minúsculas.
+      // Esto permite usar queries `array-contains` de Firestore, que son mucho más eficientes que filtrar en el cliente.
+      if (filters.keyword) {
+        const keyword = filters.keyword.toLowerCase().trim();
+        if (keyword) {
+          // Esta query busca documentos donde el array `_searchKeywords` contenga la palabra clave.
+          // Para que funcione, necesitarás un índice en `_searchKeywords`.
+          // NOTA: Esta implementación simple busca una sola palabra clave.
+          constraints.push(where('_searchKeywords', 'array-contains', keyword));
+        }
+      }
 
       if (filters.location) {
         // Este índice debe ser creado en Firestore
@@ -263,7 +281,7 @@ export class JobStorageService {
         constraints.push(where('location', '<=', filters.location.toLowerCase() + '\uf8ff'));
       }
       if (filters.minSalary) {
-        // Este índice debe ser creado en Firestore
+        // Este índice compuesto (ej. _searchKeywords + salary.min) puede ser requerido por Firestore.
         constraints.push(where('salary.min', '>=', filters.minSalary));
       }
 
@@ -271,147 +289,22 @@ export class JobStorageService {
 
       const q = query(collection(db, collections.JOBS), ...constraints);
       const snapshot = await getDocs(q);
-      let jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as JobListing));
-
-      // Filtrado por keyword en el cliente como solución temporal
-      if (filters.keyword) {
-        const kw = filters.keyword.toLowerCase();
-        jobs = jobs.filter(
-          (j) =>
-            j.title.toLowerCase().includes(kw) ||
-            j.company.toLowerCase().includes(kw) ||
-            j.description?.toLowerCase().includes(kw)
-        );
-      }
+      const jobs = snapshot.docs.map(doc => {
+        const data = doc.data();
+        // Convierte el Timestamp de Firestore a un objeto Date de JavaScript
+        const postedAt = data.postedAt instanceof Timestamp ? data.postedAt.toDate() : data.postedAt;
+        return {
+          id: doc.id,
+          ...data,
+          postedAt,
+        } as JobListing;
+      });
 
       return jobs;
     } catch (error) {
       console.error('Error buscando ofertas:', error);
       return [];
     }
-  }
-
-  /**
-   * Obtiene ofertas recientes para notificar
-   */
-  /**
-   * Obtiene ofertas de empleo recientes que coinciden con preferencias del usuario
-   * Implementa algoritmo de scoring para matching personalizado
-   */
-  async getRecentJobsForNotification(
-    userId: string,
-    allJobs: JobListing[],
-    matchThreshold: number = 0.5 // 50% de match mínimo
-  ): Promise<{ jobs: JobListing[]; scores: Record<string, number> }> {
-    try {
-      const prefs = await this.getUserPreferences(userId);
-      if (!prefs) return { jobs: [], scores: {} };
-
-      // Calcula score de matching para cada oferta
-      const scoredJobs = allJobs
-        .map((job) => ({
-          job,
-          score: this.calculateJobMatchScore(job, prefs),
-        }))
-        .filter(({ score }) => score >= matchThreshold)
-        .sort(({ score: a }, { score: b }) => b - a)
-        .slice(0, 10); // Top 10 matches
-
-      const scores: Record<string, number> = {};
-      const jobs = scoredJobs.map(({ job, score }) => {
-        scores[job.id] = score;
-        return job;
-      });
-
-      return { jobs, scores };
-    } catch (error) {
-      console.error('Error calculando ofertas recomendadas:', error);
-      return { jobs: [], scores: {} };
-    }
-  }
-
-  /**
-   * Calcula score de matching (0-1) entre una oferta y preferencias del usuario
-   * Considera: keywords, ubicación, rango salarial, tipo de contrato
-   */
-  private calculateJobMatchScore(job: JobListing, prefs: UserPreferences): number {
-    let score = 0;
-    const weights = {
-      keywords: 0.4,
-      location: 0.2,
-      salary: 0.25,
-      jobType: 0.15,
-    };
-
-    // 1. Matching por keywords/skills (40%)
-    const jobKeywords = [
-      job.title.toLowerCase(),
-      job.description?.toLowerCase() || '',
-      (job.skills || []).join(' ').toLowerCase(),
-    ].join(' ');
-
-    const userKeywords = (prefs.keywords || [])
-      .map((k) => k.toLowerCase())
-      .filter((k) => k.length > 0);
-
-    if (userKeywords.length > 0) {
-      const matchedKeywords = userKeywords.filter((keyword) => jobKeywords.includes(keyword));
-      score += (matchedKeywords.length / userKeywords.length) * weights.keywords;
-    } else {
-      score += weights.keywords; // Sin preferencias = match automático
-    }
-
-    // 2. Matching por ubicación (20%)
-    const jobLocation = job.location?.toLowerCase() || '';
-    const userLocations = (prefs.locations || [])
-      .map((l) => l.toLowerCase())
-      .filter((l) => l.length > 0);
-
-    if (userLocations.length > 0) {
-      const locationMatch = userLocations.some(
-        (loc) => jobLocation.includes(loc) || loc.includes('remoto') || loc.includes('remote')
-      );
-      score += (locationMatch ? 1 : 0.3) * weights.location;
-    } else {
-      score += weights.location;
-    }
-
-    // 3. Matching por rango salarial (25%)
-    if (prefs.minSalary || prefs.maxSalary) {
-      const jobSalary =
-        typeof job.salary === 'string' ? this.parseSalaryString(job.salary) : job.salary?.min || 0;
-
-      const minOk = !prefs.minSalary || jobSalary >= prefs.minSalary;
-      const maxOk = !prefs.maxSalary || jobSalary <= prefs.maxSalary;
-      score += (minOk && maxOk ? 1 : 0.4) * weights.salary;
-    } else {
-      score += weights.salary;
-    }
-
-    // 4. Matching por tipo de contrato/empleo (15%)
-    const userJobTypes = (prefs.jobTypes || [])
-      .map((t) => t.toLowerCase())
-      .filter((t) => t.length > 0);
-
-    if (userJobTypes.length > 0) {
-      const jobType = job.employmentType?.toLowerCase() || '';
-      const typeMatch = userJobTypes.some(
-        (type) => jobType.includes(type) || type.includes(jobType)
-      );
-      score += (typeMatch ? 1 : 0.3) * weights.jobType;
-    } else {
-      score += weights.jobType;
-    }
-
-    return Math.min(score, 1); // Normaliza a máximo 1
-  }
-
-  /**
-   * Extrae salario numérico de strings como "$5000 - $8000"
-   */
-  private parseSalaryString(salaryStr: string): number {
-    const match = salaryStr.match(/\d+(?:,\d+)?(?:\.\d+)?/);
-    return match ? parseInt(match[0].replace(/,/g, '')) : 0;
   }
 
   /**

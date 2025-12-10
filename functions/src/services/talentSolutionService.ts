@@ -131,7 +131,7 @@ export class TalentSolutionService {
       expiryDate: job.postingExpireTime
         ? new Date(Number(job.postingExpireTime.seconds) * 1000)
         : undefined,
-      rawData: rawData,
+      rawData: rawData as Record<string, unknown>,
       fetchedAt: new Date(),
       createdAt: new Date(),
     };

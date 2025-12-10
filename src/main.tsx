@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+// --- PASO DE DEPURACIÓN ---
+// Imprime todas las variables de entorno que Vite está cargando.
+console.log('[DEBUG] Variables de entorno cargadas por Vite:', import.meta.env);
+
 const rootElement = document.getElementById('root');
 
 if (rootElement) {

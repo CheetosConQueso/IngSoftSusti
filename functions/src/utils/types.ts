@@ -1,3 +1,5 @@
+import { Timestamp } from 'firebase-admin/firestore';
+
 /**
  * Tipos para el sistema de procesamiento de empleos
  */
@@ -104,4 +106,30 @@ export interface SyncStatus {
   jobsProcessed: number;
   error?: string;
   nextSyncTime: Date;
+}
+
+/**
+ * Representa una oferta de trabajo normalizada como se almacena en nuestra base de datos de Firestore.
+ * Esta es la estructura principal que utiliza la aplicación.
+ */
+export interface JobListing {
+  id: string; // ID único determinista (ej. hash de la URL)
+  sourceId: string; // ID del trabajo en la fuente original
+  title: string;
+  company: string;
+  location: string;
+  description: string;
+  jobUrl: string;
+  source: string; // 'JSearch', 'Cloud Talent Solution', etc.
+  postedAt: Timestamp;
+  lastValidatedAt: Timestamp;
+  skills: string[];
+  employmentType: string;
+  status: 'active' | 'inactive' | 'expired';
+  salary?: {
+    min?: number;
+    max?: number;
+    string: string;
+  };
+  _searchKeywords: string[]; // Campo interno para búsquedas, no se muestra en la UI
 }

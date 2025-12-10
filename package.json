@@ -22,7 +22,7 @@
     "lucide-react": "^0.556.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
-    "resend": "^6.5.2"
+    "resend": "^6.6.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

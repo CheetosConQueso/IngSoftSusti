@@ -1,108 +1,197 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { defineSecret } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
+import type { protos } from '@google-cloud/talent';
 import { logger } from 'firebase-functions';
-import { protos } from '@google-cloud/talent';
+import { createHash } from 'crypto';
+import { db } from './core/firebase';
 import { getTalentClient } from './core/clients';
-import { JobListing, UserPreferences } from './types';
-import { parseCompensation } from './utils';
+import { JobListing, UserPreferencesDoc as UserPreferences } from './utils/types';
+import * as cors from 'cors';
 
-const db = admin.firestore();
-export async function runJobAggregator() {
-  logger.info('Iniciando runJobAggregator...');
-  const projectId = process.env.GCLOUD_PROJECT;
-  if (!projectId) {
-    logger.error('GCLOUD_PROJECT no está definido. Saliendo.');
-    return;
+// --- Tipos para la API de JSearch ---
+interface JSearchJob {
+  job_id: string;
+  employer_name?: string;
+  job_title?: string;
+  job_description?: string;
+  job_apply_link?: string;
+  job_city?: string;
+  job_country?: string;
+  job_posted_at_timestamp?: number;
+  job_required_skills?: string[];
+  job_employment_type?: string;
+}
+interface JSearchResponse {
+  data: JSearchJob[];
+}
+
+/**
+ * Genera un array de palabras clave normalizadas a partir de un trabajo para optimizar las búsquedas.
+ * @param job El objeto del trabajo.
+ * @returns Un array de strings únicos en minúsculas.
+ */
+function generateSearchKeywords(job: {
+  title?: string | null; // Título del trabajo
+  companyDisplayName?: string | null; // Nombre visible de la empresa
+  description?: string | null; // Descripción
+  skills?: string[] | null; // Habilidades
+}): string[] {
+  const textCorpus = [job.title, job.companyDisplayName, job.description, ...(job.skills || [])].join(' ');
+
+  // Elimina caracteres especiales, divide por espacios y filtra palabras cortas o vacías.
+  const keywords = textCorpus.toLowerCase().replace(/[^\w\s]/g, '').split(/\s+/);
+  const uniqueKeywords = new Set(keywords.filter((kw) => kw.length > 2));
+  return Array.from(uniqueKeywords);
+}
+
+// --- Constantes de Programación (Formato Cron) ---
+const DAILY_MIDNIGHT_SCHEDULE = '0 0 * * *'; // Se ejecuta todos los días a la medianoche.
+
+// --- Secretos ---
+const JSEARCH_API_KEY = defineSecret('JSEARCH_API_KEY');
+
+// --- Agregadores de Fuentes Específicas ---
+
+/**
+ * Mapea un trabajo de la API de JSearch a nuestro formato JobListing.
+ * @param rawJob El objeto de trabajo crudo de la API de JSearch.
+ * @returns Un objeto JobListing o null si el trabajo es inválido.
+ */
+function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
+  if (!rawJob.job_apply_link || !rawJob.job_title) {
+    return null; // Saltamos trabajos sin URL de aplicación o título, son inútiles.
   }
-  const parent = `projects/${projectId}`;
+
+  // Generamos un ID único y determinista a partir de la URL del trabajo para evitar duplicados.
+  const jobId = createHash('md5').update(rawJob.job_apply_link).digest('hex');
+
+  const jobData = {
+    id: jobId,
+    sourceId: rawJob.job_id,
+    title: rawJob.job_title,
+    company: rawJob.employer_name || 'Empresa Desconocida',
+    location: rawJob.job_city || rawJob.job_country || 'Ubicación no especificada',
+    description: rawJob.job_description || '',
+    jobUrl: rawJob.job_apply_link,
+    source: 'JSearch',
+    postedAt: rawJob.job_posted_at_timestamp
+      ? admin.firestore.Timestamp.fromMillis(rawJob.job_posted_at_timestamp * 1000)
+      : admin.firestore.Timestamp.now(),
+    lastValidatedAt: admin.firestore.Timestamp.now(),
+    skills: rawJob.job_required_skills || [],
+    employmentType: rawJob.job_employment_type
+      ? rawJob.job_employment_type.toUpperCase()
+      : 'NO_SPECIFIED',
+    status: 'active',
+    _searchKeywords: [] as string[], // Se generarán a continuación
+  };
+
+  // Generamos las palabras clave de búsqueda para nuestro motor interno.
+  jobData._searchKeywords = generateSearchKeywords({
+    title: jobData.title,
+    companyDisplayName: jobData.company,
+    description: jobData.description,
+    skills: jobData.skills,
+  });
+
+  return jobData as JobListing;
+}
+
+/**
+ * Busca trabajos en la API de JSearch.
+ */
+async function fetchFromJSearch(): Promise<JobListing[]> {
+  const apiKey = JSEARCH_API_KEY.value();
+  if (!apiKey) {
+    logger.warn('JSEARCH_API_KEY no está configurada. Saltando agregador de JSearch.');
+    return [];
+  }
+
+  const query = process.env.JOB_AGGREGATOR_QUERY || 'software developer';
+  const url = `https://jsearch.p.rapidapi.com/search?query=${encodeURIComponent(query)}&num_pages=1`;
 
   try {
-    const client = getTalentClient();
-
-    const request = {
-      parent: parent,
-      requestMetadata: {
-        userId: 'job-aggregator-function',
-        sessionId: `session-${Date.now()}`,
-        domain: 'careers.chapatuchamba.com',
+    logger.info(`Iniciando búsqueda en JSearch con la consulta: "${query}"`);
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-RapidAPI-Key': apiKey,
+        'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
       },
-      jobQuery: {
-        query:
-          process.env.JOB_AGGREGATOR_QUERY || '("software developer" OR "ingeniero de software")',
-      },
-      jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_FULL,
-      pageSize: 50,
-    };
+    });
 
-    const [response] = await client.searchJobs(request);
-    const matchingJobs = response.matchingJobs || [];
-
-    if (matchingJobs.length === 0) {
-      logger.info('No se encontraron nuevos trabajos en esta ejecución.');
-      return;
+    if (!response.ok) {
+      const errorBody = await response.text();
+      logger.error(`Error al contactar JSearch API: ${response.status}. Cuerpo: ${errorBody}`);
+      return [];
     }
 
-    const batch = db.batch();
-    let jobsProcessedCount = 0;
+    const { data: jobs } = (await response.json()) as JSearchResponse;
+    if (!jobs || !Array.isArray(jobs)) {
+      logger.warn('La respuesta de JSearch no contenía un array de trabajos válido.');
+      return [];
+    }
 
-    for (const matchingJob of matchingJobs) {
-      const job = matchingJob.job;
-      if (!job?.requisitionId || !job.applicationInfo?.uris?.[0]) {
-        continue;
+    logger.info(`JSearch encontró ${jobs.length} trabajos.`);
+    return jobs.map(mapJSearchJobToJobListing).filter((j): j is JobListing => j !== null);
+  } catch (error) {
+    logger.error('Error fatal en fetchFromJSearch:', error);
+    return [];
+  }
+}
+
+// --- Orquestador Principal ---
+
+export async function runJobAggregator() {
+  const version = '1.1.0'; // Incrementa este número con cada cambio significativo.
+  logger.info(`Iniciando el orquestador del agregador de trabajos (v${version})...`);
+
+  // Ejecutar todos los agregadores de fuentes en paralelo
+  const sourcePromises = [
+    fetchFromJSearch(),
+    // fetchFromCTS(), // Se elimina esta línea. CTS es un destino para indexar, no una fuente para agregar.
+    // El flujo correcto es: Fuente Externa (JSearch) -> Firestore -> Indexar en CTS.
+    // Aquí se podrían añadir más fuentes externas en el futuro.
+  ];
+
+  // Usamos Promise.allSettled para que si una fuente falla, las demás puedan continuar.
+  const settledResults = await Promise.allSettled(sourcePromises);
+  const successfulJobs = settledResults
+    .filter((result) => {
+      if (result.status === 'rejected') {
+        // Logueamos el error de la fuente que falló pero no detenemos el proceso.
+        logger.error('Una fuente del agregador falló:', result.reason);
+        return false;
       }
+      return true;
+    })
+    .map((result) => (result as PromiseFulfilledResult<JobListing[]>).value);
 
-      const jobId = job.requisitionId;
-      const jobRef = db.collection('jobs').doc(jobId);
+  const allJobs = successfulJobs.flat(); // Combina los arrays de trabajos de todas las fuentes exitosas
 
-      const newJob: JobListing = {
-        id: jobId,
-        sourceId: jobId,
-        title: job.title || 'Sin Título',
-        company: job.companyDisplayName || 'Empresa Desconocida',
-        location: job.addresses?.[0] || 'Ubicación no especificada',
-        description: job.description || '',
-        jobUrl: job.applicationInfo.uris[0],
-        source: 'Cloud Talent Solution',
-        postedAt:
-          job.postingPublishTime && job.postingPublishTime.seconds
-            ? new admin.firestore.Timestamp(
-                Number(job.postingPublishTime.seconds),
-                job.postingPublishTime.nanos || 0
-              )
-            : admin.firestore.Timestamp.now(),
-        salary: parseCompensation(job.compensationInfo) ?? undefined,
-        lastValidatedAt: admin.firestore.Timestamp.now(),
-        skills: [],
-        employmentType: job.employmentTypes?.[0]
-          ? protos.google.cloud.talent.v4.EmploymentType[job.employmentTypes[0]]
-          : 'NO_SPECIFIED',
-        status: 'active',
-      };
-      batch.set(jobRef, newJob);
-      jobsProcessedCount++;
-    }
-
-    await batch.commit();
-    logger.info(
-      `Agregador completado. Se procesaron (creado/actualizado) ${jobsProcessedCount} de ${matchingJobs.length} trabajos encontrados.`
-    );
-  } catch (error: unknown) {
-    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 7) {
-      logger.error(
-        'Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada en tu proyecto de Google Cloud.'
-      );
-    }
-    logger.error('Error en runJobAggregator:', error);
+  if (allJobs.length === 0) {
+    logger.info('Ninguna fuente de trabajos devolvió resultados. Finalizando.');
     return;
   }
+
+  const batch = db.batch();
+  allJobs.forEach((jobData) => {
+    const jobRef = db.collection('jobs').doc(jobData.id);
+    batch.set(jobRef, jobData, { merge: true });
+  });
+
+  await batch.commit();
+  logger.info(`Agregador completado. Se procesaron (creado/actualizado) ${allJobs.length} trabajos.`);
 }
 
 export const scheduledJobAggregator = onSchedule(
   {
-    schedule: process.env.JOB_AGGREGATOR_SCHEDULE || 'every 60 minutes',
+    schedule: process.env.JOB_AGGREGATOR_SCHEDULE || DAILY_MIDNIGHT_SCHEDULE,
     memory: '512MiB',
+    secrets: [JSEARCH_API_KEY],
   },
   runJobAggregator
 );
@@ -157,7 +246,7 @@ export async function runJobValidator() {
 
 export const scheduledJobValidator = onSchedule(
   {
-    schedule: process.env.JOB_VALIDATOR_SCHEDULE || 'every 30 minutes',
+    schedule: process.env.JOB_VALIDATOR_SCHEDULE || DAILY_MIDNIGHT_SCHEDULE,
   },
   runJobValidator
 );
@@ -186,6 +275,31 @@ async function deleteJobAndDanglingReferences(jobId: string): Promise<void> {
   );
 }
 
+/**
+ * Decodifica el token de autorización de una solicitud para obtener el UID del usuario.
+ * @param req La solicitud HTTP.
+ * @returns El UID del usuario o null si no está autenticado.
+ */
+const getAuthenticatedUid = async (req: {
+  headers: { authorization?: string };
+}): Promise<string | null> => {
+  if (!req.headers.authorization || !req.headers.authorization.startsWith('Bearer ')) {
+    return null;
+  }
+  const idToken = req.headers.authorization.split('Bearer ')[1];
+  try {
+    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    return decodedToken.uid;
+  } catch (error: unknown) {
+    logger.warn('Failed to verify auth token.', { error });
+    return null;
+  }
+};
+
+// Lista de orígenes permitidos para CORS, para que el frontend pueda llamar a esta función.
+const allowedOrigins = ['http://localhost:3000', 'http://192.168.133.79:3000']; // Asegúrate de que estos orígenes son correctos para tu entorno de desarrollo.
+const corsHandler = cors.default({ origin: allowedOrigins });
+
 export async function runRecommendationEngine() {
   logger.info('Iniciando runRecommendationEngine...');
   const usersSnapshot = await db.collection('users').get();
@@ -193,7 +307,7 @@ export async function runRecommendationEngine() {
   const allJobs = jobsSnapshot.docs.map((doc) => doc.data() as JobListing);
 
   if (usersSnapshot.empty || jobsSnapshot.empty) {
-    logger.info('No users or jobs to process for recommendations.');
+    logger.info('No hay usuarios o trabajos para procesar para las recomendaciones.');
     return;
   }
 
@@ -202,7 +316,7 @@ export async function runRecommendationEngine() {
     const prefs = userDoc.data()?.preferences as UserPreferences | undefined;
 
     if (!prefs) {
-      logger.info(`Usuario ${userId} no tiene preferencias, saltando.`);
+      logger.info(`El usuario ${userId} no tiene preferencias, saltando.`);
       return;
     }
 
@@ -225,19 +339,19 @@ export async function runRecommendationEngine() {
       };
       const today = new Date().toISOString().split('T')[0];
       await db.collection(`users/${userId}/recommendations`).doc(today).set(recommendation);
-      logger.info(`Recommendations generated for user ${userId}.`);
+      logger.info(`Recomendaciones generadas para el usuario ${userId}.`);
     }
   };
 
   await Promise.all(usersSnapshot.docs.map(processUserRecommendations));
 
-  logger.info('Motor de recomendaciones completado.');
+  logger.info('El motor de recomendaciones ha completado.');
   return;
 }
 
 export const recommendationEngine = onSchedule(
   {
-    schedule: process.env.RECOMMENDATION_ENGINE_SCHEDULE || 'every 24 hours',
+    schedule: process.env.RECOMMENDATION_ENGINE_SCHEDULE || DAILY_MIDNIGHT_SCHEDULE,
   },
   runRecommendationEngine
 );
@@ -290,61 +404,77 @@ export function calculateJobMatchScore(job: JobListing, prefs: UserPreferences):
   return Math.min(score, 1);
 }
 
-export const probarConexionCTS = onRequest({ memory: '512MiB' }, async (req, res) => {
-  logger.info('Iniciando prueba de conexión con CTS API...');
-  const projectId = process.env.GCLOUD_PROJECT;
-  if (!projectId) {
-    const errorMsg = 'Error: GCLOUD_PROJECT no está definido en el entorno.';
-    logger.error(errorMsg);
-    res.status(500).send(errorMsg);
-    return;
-  }
-  const parent = `projects/${projectId}`;
-
-  try {
-    const client = getTalentClient();
-
-    const request = {
-      parent: parent,
-      requestMetadata: {
-        userId: 'api-test-function',
-        sessionId: `session-test-${Date.now()}`,
-        domain: 'careers.chapatuchamba.com',
-      },
-      jobQuery: {
-        query:
-          process.env.JOB_AGGREGATOR_QUERY || '("software developer" OR "ingeniero de software")',
-      },
-      jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_ID_ONLY,
-      pageSize: 10,
-    };
-
-    logger.info('Enviando solicitud a la API de Talent Solution...');
-    const [response] = await client.searchJobs(request);
-
-    type SearchJobsResponseWithTotal = protos.google.cloud.talent.v4.ISearchJobsResponse & {
-      estimatedTotalSize?: number;
-    };
-
-    const result = {
-      message: `Prueba exitosa. Se encontraron ${response.matchingJobs?.length || 0} trabajos.`,
-      estimatedTotalSize: (response as SearchJobsResponseWithTotal).estimatedTotalSize,
-    };
-
-    logger.info('Respuesta de la API:', result);
-    res.status(200).json(result);
-  } catch (error: unknown) {
-    logger.error('Error en la prueba de conexión con CTS API:', error);
-    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 7) {
-      res
-        .status(500)
-        .send(
-          'Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada y que la cuenta de servicio de la función tenga los roles correctos (ej. "Cloud Talent Solution Job Seeker").'
-        );
-    } else {
-      res
-        .status(500)
-        .json({ message: 'Ocurrió un error al conectar con la API.', errorDetails: error });
+/**
+ * Endpoint HTTP para buscar trabajos en Cloud Talent Solution.
+ * Acepta parámetros de consulta:
+ * - q: El texto de búsqueda. Si está vacío, devuelve todos los trabajos.
+ * - pageSize: El número de resultados por página.
+ * - pageToken: El token para obtener la siguiente página de resultados.
+ */
+export const searchJobs = onRequest({ memory: '512MiB' }, async (req, res) => {
+  // Se envuelve la lógica en el manejador de CORS para permitir peticiones desde el frontend.
+  corsHandler(req, res, async () => {
+    logger.info('Iniciando búsqueda de trabajos en CTS API...');
+    const projectId = process.env.GCLOUD_PROJECT;
+    if (!projectId) {
+      const errorMsg = 'Error: GCLOUD_PROJECT no está definido en el entorno.';
+      logger.error(errorMsg);
+      res.status(500).send(errorMsg);
+      return;
     }
-  }
+
+    // Extraer parámetros de consulta para búsqueda y paginación.
+    const { q, pageSize, pageToken } = req.query;
+    const queryText = typeof q === 'string' ? q.trim() : '';
+    const size = parseInt(pageSize as string, 10) || 20; // Por defecto, 20 resultados por página.
+    const parent = `projects/${projectId}`;
+
+    try {
+      const uid = await getAuthenticatedUid(req); // Obtenemos el UID del usuario autenticado.
+      const { protos } = await import('@google-cloud/talent');
+      const client = getTalentClient();
+
+      // Construir la consulta de trabajo. Si no hay texto de búsqueda, se omitirá el campo 'query',
+      // lo que hará que CTS devuelva todos los trabajos.
+      const jobQuery: protos.google.cloud.talent.v4.IJobQuery = {};
+      if (queryText) {
+        jobQuery.query = queryText;
+      }
+
+      const request = {
+        parent: parent,
+        requestMetadata: {
+          // Usamos el UID del usuario para personalizar los resultados.
+          userId: uid || `anonymous-session-${Date.now()}`,
+          sessionId: `session-search-${Date.now()}`,
+          domain: 'careers.chapatuchamba.com',
+        },
+        jobQuery: jobQuery,
+        // Pedimos la vista completa para tener todos los datos necesarios para mostrar en la UI.
+        jobView: protos.google.cloud.talent.v4.JobView.JOB_VIEW_FULL,
+        pageSize: size,
+        pageToken: typeof pageToken === 'string' ? pageToken : undefined,
+      };
+
+      logger.info('Enviando solicitud de búsqueda a Talent Solution:', { query: queryText, pageSize: size, pageToken });
+      const [response] = await client.searchJobs(request);
+
+      // La respuesta de la API incluye los trabajos, el total estimado y un token para la siguiente página.
+      logger.info(`Búsqueda exitosa. Se encontraron ${response.matchingJobs?.length || 0} trabajos.`);
+      res.status(200).json(response);
+    } catch (error: unknown) {
+      logger.error('Error en la búsqueda de trabajos con CTS API:', error);
+      if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 7) {
+        res
+          .status(500)
+          .send(
+            'Error de Permiso: Asegúrate de que la API Cloud Talent Solution esté habilitada y que la cuenta de servicio tenga los roles correctos (ej. "Cloud Talent Solution Job Seeker").'
+          );
+      } else {
+        res
+          .status(500)
+          .json({ message: 'Ocurrió un error al conectar con la API.', errorDetails: error });
+      }
+    }
+  });
 });

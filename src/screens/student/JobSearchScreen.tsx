@@ -8,9 +8,10 @@ import {
   Bookmark,
   Mail,
 } from 'lucide-react';
-import { searchJobs, JobListing } from '@/services/jobSearchService';
-import emailNotificationService from '@/services/emailNotificationService';
-import jobStorageService from '@/services/jobStorageService';
+import { JobListing } from '@/firebase/firebase';
+import { jobService, MatchingJobResult, CTSJob } from '@/services/jobService'; // Importamos el nuevo servicio y tipos
+import emailNotificationService from '@/services/emailNotificationService'; // Mantenemos para enviar email
+import jobStorageService from '@/services/jobStorageService'; // Mantenemos para guardar ofertas
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 
@@ -18,9 +19,48 @@ interface JobSearchScreenProps {
   userEmail?: string;
 }
 
+// Helper function to parse compensation from CTSJob to JobListing salary format
+const parseCTSSalary = (compensationInfo: CTSJob['compensationInfo']): JobListing['salary'] | undefined => {
+  if (!compensationInfo?.entries || compensationInfo.entries.length === 0) {
+    return undefined;
+  }
+
+  // Simplified parsing, assuming we only care about the first BASE entry
+  // Assuming 1 corresponds to BASE type from protos.google.cloud.talent.v4.CompensationInfo.CompensationType
+  const baseCompensationEntry = compensationInfo.entries.find(
+    (entry) => entry?.type === 1
+  );
+
+  if (!baseCompensationEntry) return undefined;
+
+  let min = 0;
+  let max = 0;
+  let currency = '';
+
+  if (baseCompensationEntry.range) {
+    min = (baseCompensationEntry.range.minCompensation?.units || 0) + (baseCompensationEntry.range.minCompensation?.nanos || 0) / 1e9;
+    max = (baseCompensationEntry.range.maxCompensation?.units || 0) + (baseCompensationEntry.range.maxCompensation?.nanos || 0) / 1e9;
+    currency = baseCompensationEntry.range.minCompensation?.currencyCode || baseCompensationEntry.range.maxCompensation?.currencyCode || '';
+  } else if (baseCompensationEntry.amount) {
+    min = (baseCompensationEntry.amount.units || 0) + (baseCompensationEntry.amount.nanos || 0) / 1e9;
+    max = min; // If only amount is provided, min and max are the same
+    currency = baseCompensationEntry.amount.currencyCode || '';
+  }
+
+  // Ensure currency is a non-empty string if salary is present
+  if ((min > 0 || max > 0) && !currency) {
+    currency = 'USD'; // Default to USD if not specified but salary exists
+  }
+
+  if (min === 0 && max === 0) return undefined;
+
+  return { min, max, currency };
+};
+
 const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@example.com' }) => {
-  const [query, setQuery] = useState('developer');
-  const [location, setLocation] = useState('remote');
+  // SOLUCIÓN: Inicializar los estados como cadenas vacías.
+  const [query, setQuery] = useState('');
+  const [location, setLocation] = useState('');
   const [jobs, setJobs] = useState<JobListing[]>([]);
   const [loading, setLoading] = useState(false);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
@@ -29,7 +69,13 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
 
   // Cargar ofertas iniciales
   useEffect(() => {
-    handleSearch();
+    // Se define una función asíncrona dentro del efecto para poder usar await
+    // y se invoca inmediatamente. Esto evita "promesas flotantes" y es una
+    // práctica recomendada por React.
+    const initialSearch = async () => {
+      await handleSearch();
+    };
+    void initialSearch();
   }, []);
 
   // Cargar ofertas guardadas del usuario
@@ -47,12 +93,43 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
     loadSaved();
   }, [userEmail]);
 
-  const handleSearch = async () => {
+  const handleSearch = async (event?: React.FormEvent) => {
+    if (event) event.preventDefault(); // Prevenir recarga de página si viene de un form
     setLoading(true);
     try {
-      const fullQuery = location ? `${query} in ${location}` : query;
-      const results = await searchJobs(fullQuery);
-      setJobs(results);
+      // Combinamos los campos de búsqueda. Si ambos están vacíos, la cadena será vacía.
+      const combinedSearchTerm = [query, location].filter(Boolean).join(' ');
+
+      // Llamamos a nuestro nuevo backend.
+      const results = await jobService.search(combinedSearchTerm);
+
+      // Mapeamos la respuesta de la API (formato Cloud Talent Solution)
+      // al formato que el componente espera (JobListing).
+      const mappedJobs: JobListing[] = (results.matchingJobs || [])
+        .map((result: MatchingJobResult) => { // Explicitly type result
+          const job = result.job;
+          if (!job) return null; // Filter out results without a job object
+
+          const postedAtDate = job.postingPublishTime?.seconds
+            ? new Date(job.postingPublishTime.seconds * 1000)
+            : new Date();
+
+          const salary = parseCTSSalary(job.compensationInfo);
+
+          return {
+            id: job.name || job.requisitionId || 'unknown-id', // Use name or requisitionId for ID
+          title: job.title || 'Sin Título',
+          company: job.companyDisplayName || 'Empresa Desconocida',
+          location: job.addresses?.[0] || 'Ubicación no especificada',
+          description: job.description || '',
+          jobUrl: job.applicationInfo?.uris?.[0] || '#',
+            postedAt: postedAtDate,
+            skills: job.customAttributes?.skills?.stringValues?.values || [],
+            salary: salary,
+          } as JobListing;
+        })
+        .filter((j): j is JobListing => j !== null); // Filter out nulls
+      setJobs(mappedJobs);
     } catch (error) {
       console.error('Error en búsqueda:', error);
     } finally {
@@ -153,7 +230,7 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
         </div>
 
         {/* Search Bar */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+        <form onSubmit={handleSearch} className="bg-white rounded-lg shadow-md p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -177,7 +254,7 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
             </div>
             <div className="flex items-end">
               <Button
-                onClick={handleSearch}
+                type="submit"
                 isLoading={loading}
                 className="w-full"
                 fullWidth={true}
@@ -187,7 +264,7 @@ const JobSearchScreen: React.FC<JobSearchScreenProps> = ({ userEmail = 'user@exa
               </Button>
             </div>
           </div>
-        </div>
+        </form>
 
         {/* Action Bar */}
         {selectedJobs.size > 0 && (

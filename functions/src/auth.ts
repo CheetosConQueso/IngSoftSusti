@@ -3,8 +3,8 @@
  * y autorización de usuarios.
  */
 import { logger } from 'firebase-functions';
-import * as admin from 'firebase-admin';
 import { Request, Response, NextFunction } from 'express';
+import { auth as adminAuth } from './core/firebase';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 
 /**
@@ -19,7 +19,7 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
   const idToken = req.headers.authorization.split('Bearer ')[1];
 
   try {
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    const decodedToken = await adminAuth.verifyIdToken(idToken);
     // Hacemos un "type assertion" para verificar de forma segura el custom claim 'admin'.
     // Esto es más explícito y seguro que suprimir el error.
     if ((decodedToken as { admin?: boolean }).admin === true) {
@@ -28,7 +28,7 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
       req.user = decodedToken;
       return next();
     } else {
-      res.status(403).send('Forbidden: User is not an admin.');
+      res.status(403).send('Forbidden: User is not an admin.'); // El usuario no tiene el rol de administrador
       return;
     }
   } catch (error: unknown) {
@@ -40,33 +40,39 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
 
 // Función de utilidad para establecer un custom claim (ejecutar manualmente o desde un panel seguro)
 export async function grantAdminRole(email: string): Promise<void> {
-  const user = await admin.auth().getUserByEmail(email);
-  await admin.auth().setCustomUserClaims(user.uid, { admin: true });
+  const user = await adminAuth.getUserByEmail(email);
+  await adminAuth.setCustomUserClaims(user.uid, { admin: true });
   logger.info(`Successfully granted admin role to ${email}`);
 }
 
 /**
  * Función Callable para permitir que un administrador conceda el rol de administrador a otro usuario.
  */
-export const grantAdminRoleCallable = onCall(async (data, context) => {
-  // Asegurarse de que el usuario que llama es un administrador.
-  if (context.auth?.token.admin !== true) {
+export const grantAdminRoleCallable = onCall(async (request) => {
+  const { data, auth } = request;
+
+  // 1. Asegurarse de que el usuario que llama está autenticado y es un administrador.
+  //    Esto corrige el error de que `context.auth` (ahora `auth`) pueda ser indefinido.
+  if (auth?.token.admin !== true) {
     throw new HttpsError(
       'permission-denied',
       'Se requiere autenticación de administrador para realizar esta acción.'
     );
   }
 
-  const email = data.email;
+  // 2. Acceder a `email` de forma segura desde `data`, que es de tipo `any`.
+  //    Esto corrige el error de que la propiedad `email` no existe en el tipo.
+  const email = (data as { email?: unknown }).email;
   if (!email || typeof email !== 'string') {
     throw new HttpsError('invalid-argument', 'La función debe ser llamada con el argumento "email".');
   }
 
   try {
     await grantAdminRole(email);
-    logger.info(`Admin role granted to ${email} by ${context.auth?.token.email}`);
+    // `auth` está garantizado que existe en este punto gracias a la validación anterior.
+    logger.info(`Admin role granted to ${email} by ${auth.token.email}`);
     return { success: true, message: `Rol de administrador concedido a ${email}.` };
-  } catch (error) {
+  } catch (error: unknown) {
     logger.error(`Error granting admin role to ${email}:`, error);
     throw new HttpsError('internal', 'Ocurrió un error al conceder el rol de administrador.');
   }

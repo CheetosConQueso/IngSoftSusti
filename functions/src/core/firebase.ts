@@ -4,29 +4,22 @@
  */
 
 import * as admin from 'firebase-admin';
-import { readFileSync } from 'fs';
+import { existsSync } from 'fs';
 import { join } from 'path';
-
-// Intenta cargar el service account desde el archivo
-let serviceAccount: any;
-
-try {
-  const serviceAccountPath = join(__dirname, '../../chapatuchamba-cdd3a-545236e49c03.json');
-  serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf-8'));
-} catch (error) {
-  console.warn('[FIREBASE] Service account file not found, will use default credentials');
-  // Firebase CLI inyecta credenciales automáticamente en producción
-}
 
 // Inicializa Firebase Admin si no está ya inicializado
 if (!admin.apps.length) {
-  if (serviceAccount) {
+  const serviceAccountPath = join(__dirname, '../../chapatuchamba-cdd3a-545236e49c03.json');
+
+  if (existsSync(serviceAccountPath)) {
+    // Si el archivo de credenciales existe (entorno local/de pruebas), úsalo.
+    // El SDK se encarga de leerlo y parsearlo.
     admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      projectId: serviceAccount.project_id,
+      credential: admin.credential.cert(serviceAccountPath),
     });
   } else {
-    // En Firebase hosting, usa las credenciales por defecto
+    // Si no existe (entorno de producción de Firebase), usa las credenciales predeterminadas del entorno.
+    console.warn('[FIREBASE] Service account file not found, using default credentials.');
     admin.initializeApp();
   }
 }

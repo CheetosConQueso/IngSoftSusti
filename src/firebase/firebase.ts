@@ -1,169 +1,140 @@
-import { initializeApp, FirebaseApp } from 'firebase/app';
-import {
-  getAuth,
-  Auth,
-  signInAnonymously,
-  onAuthStateChanged,
-  User,
-  signOut,
-  setPersistence,
-  inMemoryPersistence,
-} from 'firebase/auth';
-import { getFirestore, Firestore, doc, setDoc, getDoc } from 'firebase/firestore';
-import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { useEffect, useState, useRef } from 'react';
-import { UserSession, Role } from '../types';
+import { initializeApp, getApp, getApps } from 'firebase/app';
+import { getAuth, onAuthStateChanged, signOut, User, signInWithEmailAndPassword } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { getFunctions } from 'firebase/functions';
+import { getStorage } from 'firebase/storage';
+import { useState, useEffect } from 'react';
+import { Role, UserSession } from '@/types';
 
-let app: FirebaseApp | undefined;
-let auth: Auth | undefined;
-let db: Firestore | undefined;
-let storage: FirebaseStorage | undefined;
-let appId: string = 'default-app-id';
+// --- Tipos de Datos Compartidos ---
 
-// Read Vite env safely (works in browser build and during SSR)
-
-// Configuración de Firebase - usa variables de entorno
-const firebaseConfig = {
-  apiKey: "AIzaSyBTFeZb2YghE21teJcC475Tm9a0ybfF2Xg",
-  authDomain: "chapatuchamba-cdd3a.firebaseapp.com",
-  projectId: "chapatuchamba-cdd3a",
-  storageBucket: "chapatuchamba-cdd3a.firebasestorage.app",
-  messagingSenderId: "640735978088",
-  appId: "1:640735978088:web:ae416ed336a03e41a5d1dd",
-};
-
-// Initialize only in browser and if config looks valid
-try {
-  const hasApiKey = typeof firebaseConfig.apiKey === 'string' && firebaseConfig.apiKey.length > 0;
-  const isBrowser = typeof window !== 'undefined';
-  if (hasApiKey && isBrowser) {
-    app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getFirestore(app);
-    storage = getStorage(app);
-    appId = firebaseConfig.projectId || appId;
-    console.log('[FIREBASE] Initialized using environment variables for chapatuchamba-cdd3a.');
-    window.db = db;
-    window.auth = auth;
-    window.storage = storage;
-    window.__app_id = appId;
-  } else {
-    if (!isBrowser) console.warn('[FIREBASE] Not initializing Firebase: non-browser environment.');
-    else console.warn('[FIREBASE] Not initializing Firebase: missing configuration in env.');
-  }
-} catch (e) {
-  console.error('[FIREBASE] Error initializing Firebase:', e);
+export interface JobListing {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  salary?: {
+    min: number;
+    max: number;
+    currency: string;
+  };
+  description?: string;
+  jobUrl: string;
+  postedAt?: Date;
+  employmentType?: string;
+  skills?: string[];
+  /** Campo interno para optimizar búsquedas. Contiene un array de palabras clave en minúsculas. */
+  _searchKeywords?: string[];
 }
 
-export const getPrivateCollectionPath = (userId: string, collectionName: string): string => {
-  const currentAppId = (typeof window !== 'undefined' && window.__app_id) || appId;
-  return `/artifacts/${currentAppId}/users/${userId}/${collectionName}`;
+// TODO: Pega aquí tus credenciales de Firebase.
+// Estas claves son públicas y seguras de exponer en el frontend.
+const firebaseConfig = {
+  apiKey: 'AIzaSyBTFeZb2YghE21teJcC475Tm9a0ybfF2Xg',
+  authDomain: 'chapatuchamba-cdd3a.firebaseapp.com',
+  projectId: 'chapatuchamba-cdd3a',
+  storageBucket: 'chapatuchamba-cdd3a.appspot.com',
+  messagingSenderId: '640735978088',
+  appId: '1:640735978088:web:ae416ed336a03e41a5d1dd',
 };
 
-export const getPublicCollectionPath = (collectionName: string): string => {
-  const currentAppId = window.__app_id || appId;
-  return `/artifacts/${currentAppId}/public/data/${collectionName}`;
-};
+// Inicializa Firebase solo si no ha sido inicializado antes.
+// Esto previene errores durante el Hot Module Replacement (HMR) en desarrollo.
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-const getUserRole = async (user: User): Promise<Role> => {
-  if (!db) return 'student';
-  const userRoleRef = doc(db, getPrivateCollectionPath(user.uid, 'metadata'), 'role');
-  try {
-    const docSnap = await getDoc(userRoleRef);
-    // La función ahora es de solo lectura. Si no existe el rol, devuelve 'student' pero no escribe.
-    if (docSnap.exists() && docSnap.data()?.role) {
-      return docSnap.data().role as Role;
-    }
-    return 'student'; // Devuelve el rol por defecto si no se encuentra.
-  } catch (e) {
-    console.error("[FIREBASE] Error fetching user role, defaulting to 'student':", e);
-    return 'student';
-  }
-};
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+export const storage = getStorage(app);
+export const functions = getFunctions(app, 'us-central1');
 
+/**
+ * Hook personalizado para gestionar el estado de autenticación de Firebase.
+ * Proporciona la sesión del usuario actual, el estado de carga y funciones para iniciar/cerrar sesión.
+ */
 export const useFirebaseAuth = () => {
   const [currentUserSession, setCurrentUserSession] = useState<UserSession | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const selectedRoleRef = useRef<Role>(null);
 
   useEffect(() => {
-    if (!auth || !db) {
-      setAuthLoading(false);
-      return;
-    }
+    const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
+      if (user) {
+        try {
+          // Forzamos la actualización del token para obtener los claims más recientes.
+          const tokenResult = await user.getIdTokenResult(true);
+          // Los custom claims (como el rol) se encuentran en el objeto `claims`.
+          const role = (tokenResult.claims.role as Role) || 'student'; // Por defecto, rol de estudiante.
 
-    setPersistence(auth, inMemoryPersistence).catch((e) => console.warn('Persistence error:', e));
-
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      try {
-        if (user) {
-          // Si se acaba de seleccionar un rol (durante el login), úsalo. Si no, búscalo en la BD.
-          const role = selectedRoleRef.current || (await getUserRole(user));
-          selectedRoleRef.current = null; // Limpiar la referencia después de usarla
-
-          const session: UserSession = {
-            uid: user.uid,
-            email: user.email || `anonymous-${user.uid.substring(0, 5)}@chapatuchamba.dev`,
-            role: role,
-          };
-          setCurrentUserSession(session);
           console.log(`[AUTH] Sesión hidratada: el rol es ${role}`);
-        } else {
-          setCurrentUserSession(null);
-          console.log('[AUTH] No se detectó ningún usuario.');
+          setCurrentUserSession({
+            uid: user.uid,
+            email: user.email || '',
+            role: role,
+          });
+        } catch (error) {
+          console.error('[AUTH] Error al obtener custom claims:', error);
+          // Si fallan los claims, se establece una sesión básica.
+          setCurrentUserSession({
+            uid: user.uid,
+            email: user.email || '',
+            role: 'student',
+          });
         }
-      } catch (e) {
-        console.error('[AUTH] Error en onAuthStateChanged:', e);
+      } else {
+        console.log('[AUTH] No se detectó ningún usuario.');
         setCurrentUserSession(null);
-      } finally {
-        setAuthLoading(false);
       }
+      setAuthLoading(false);
     });
 
+    // Limpiar la suscripción al desmontar el componente para evitar fugas de memoria.
     return () => unsubscribe();
   }, []);
 
-  const userLogin = async (selectedRole: Role) => {
-    try {
-      setAuthLoading(true);
-      selectedRoleRef.current = selectedRole; // Guardar el rol para que onAuthStateChanged lo use
-      if (!auth || !db) return; // Salir si Firebase no está inicializado
+  // Esta función de login está diseñada para funcionar con los botones de roles de tu LoginScreen.
+  // Utiliza cuentas de prueba predefinidas. ¡Reemplaza estas credenciales con las de tus usuarios de prueba!
+  const userLogin = async (role: Role) => {
+    const credentials = {
+      student: { email: 'student@test.com', password: 'password123' },
+      recruiter: { email: 'recruiter@test.com', password: 'password123' },
+      admin: { email: 'admin@test.com', password: 'password123' },
+    };
 
-      const userCredential = await signInAnonymously(auth);
-      const user = userCredential.user;
+    if (!role || !credentials[role]) throw new Error('Rol de usuario no válido para el inicio de sesión.');
 
-      // Guardar el rol en la base de datos para futuras sesiones
-      const userRoleRef = doc(db, getPrivateCollectionPath(user.uid, 'metadata'), 'role');
-      await setDoc(userRoleRef, { role: selectedRole }, { merge: true });
-      // onAuthStateChanged se encargará de crear la sesión.
-      console.log(`[AUTH] userLogin activado para el rol: ${selectedRole}.`);
-    } catch (e) {
-      console.error('Login Error:', e);
-      selectedRoleRef.current = null; // Limpiar en caso de error
-      setAuthLoading(false);
-    }
+    await signInWithEmailAndPassword(auth, credentials[role].email, credentials[role].password);
   };
 
-  const userLogout = async () => {
-    if (!auth) {
-      // Manejo del modo simulado
-      setCurrentUserSession(null);
-      return;
-    }
-    await signOut(auth);
-    // onAuthStateChanged se encargará de establecer la sesión a null.
-  };
+  const userLogout = () => signOut(auth);
 
-  return { currentUserSession, authLoading, userLogin, userLogout, db, auth, storage, appId };
+  return { currentUserSession, authLoading, userLogin, userLogout };
 };
 
-export { db, auth, storage, appId };
-
-// Nombres de colecciones usados por la app
+/**
+ * Nombres de las colecciones principales en Firestore.
+ */
 export const collections = {
-  USERS: 'users',
-  SAVED_JOBS: 'savedJobs',
-  EMAIL_LOGS: 'emailLogs',
   JOBS: 'jobs',
-  JOB_SEARCHES: 'jobSearches',
+  USERS: 'users',
+  EMAIL_LOGS: 'email_logs',
 };
+
+/**
+ * Devuelve la ruta a una colección pública.
+ * @param collectionName El nombre de la colección.
+ * @returns La ruta completa de la colección.
+ */
+export const getPublicCollectionPath = (collectionName: string): string => {
+  return collectionName;
+};
+
+/**
+ * Devuelve la ruta a una subcolección privada de un usuario.
+ * @param userId El ID del usuario.
+ * @param collectionName El nombre de la subcolección.
+ * @returns La ruta completa de la subcolección.
+ */
+export const getPrivateCollectionPath = (userId: string, collectionName: string): string => {
+  return `users/${userId}/${collectionName}`;
+};
+
+export default app;
