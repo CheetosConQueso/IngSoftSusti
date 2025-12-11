@@ -1,26 +1,23 @@
-import { setGlobalOptions } from 'firebase-functions/v2';
+// old path: functions/src/jobs.ts
+// new path: functions/src/index.ts
+// Comentario: El archivo ha sido refactorizado para ser el punto de entrada principal.
+// Ahora importa y exporta las funciones desde módulos específicos para una mejor organización.
 
-// Establece opciones globales para todas las funciones.
-// Reducimos la CPU a la mitad y ajustamos la memoria para mantenernos dentro de la cuota del plan gratuito.
-setGlobalOptions({ cpu: 0.5, memory: '256MiB' });
+// API Endpoints
+import { searchJobs } from './api/search';
 
-import './core/firebase';
+// Job-related scheduled functions
+import { scheduledJobAggregator } from './jobs/aggregator';
+import { scheduledJobValidator, handleJobValidationRequest } from './jobs/validator';
 
-// export * from './dev';
+// User-related scheduled functions
+import { recommendationEngine } from './users/recommender';
 
-export { api } from './api';
+// Export todas las funciones para que Firebase las pueda desplegar
 export {
+  searchJobs,
   scheduledJobAggregator,
   scheduledJobValidator,
-  recommendationEngine,
-  searchJobs,
   handleJobValidationRequest,
-} from './jobs';
-export {
-  dailyJobNotifications,
-  weeklyJobNotifications,
-  weeklyCleanup,
-  handleJobNotificationRequest,
-} from './notifications/email';
-export { grantAdminRoleCallable } from './auth';
-export { sendJobNotificationEmail } from './email';
+  recommendationEngine,
+};

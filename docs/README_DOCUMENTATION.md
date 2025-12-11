@@ -228,22 +228,18 @@ proyecto/
 ## 🎓 Learning Path (Si eres nuevo)
 
 1. **Entender el sistema** (30 min)
-
    - [EXECUTIVE_SUMMARY.md](./EXECUTIVE_SUMMARY.md) - Resumen
    - [IMPLEMENTATION_COMPLETE.md](./IMPLEMENTATION_COMPLETE.md) - Detalles
 
 2. **Ver la arquitectura** (15 min)
-
    - Diagramas en [EXECUTIVE_SUMMARY.md](./EXECUTIVE_SUMMARY.md)
    - Flujos en [IMPLEMENTATION_COMPLETE.md](./IMPLEMENTATION_COMPLETE.md)
 
 3. **Aprender el código** (1 hora)
-
    - [functions/SETUP.md](./functions/SETUP.md) - Descripción de servicios
    - Leer código en `functions/src/`
 
 4. **Implementar features** (2-4 horas)
-
    - [USAGE_EXAMPLES.md](./USAGE_EXAMPLES.md) - Copy-paste code
    - Implementar componentes React
 

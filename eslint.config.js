@@ -8,13 +8,7 @@ export default tseslint.config(
   {
     // Ignora los directorios que no queremos analizar.
     // Esto reemplaza a los archivos .eslintignore
-    ignores: [
-      'dist/',
-      'functions/lib/',
-      'functions/node_modules/',
-      'node_modules/',
-      'coverage/',
-    ],
+    ignores: ['dist/', 'functions/lib/', 'functions/node_modules/', 'node_modules/', 'coverage/'],
   },
 
   // 2. Configuración para archivos de configuración en la raíz (ej. vite.config.ts)
@@ -73,5 +67,5 @@ export default tseslint.config(
   },
 
   // 5. Configuración de Prettier (debe ser la última para anular reglas de estilo)
-  prettierConfig,
+  prettierConfig
 );

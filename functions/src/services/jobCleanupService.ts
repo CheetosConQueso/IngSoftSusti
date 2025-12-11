@@ -16,7 +16,9 @@ export class JobCleanupService {
    */
   static async deleteExpiredJobs(): Promise<{ deletedCount: number }> {
     const now = admin.firestore.Timestamp.now();
-    const thirtyDaysAgo = admin.firestore.Timestamp.fromMillis(now.toMillis() - 30 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = admin.firestore.Timestamp.fromMillis(
+      now.toMillis() - 30 * 24 * 60 * 60 * 1000
+    );
 
     // Query para trabajos con fecha de expiración pasada
     const expiredByDateQuery = db.collection('jobs_clean').where('expiryDate', '<', now);

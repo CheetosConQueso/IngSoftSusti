@@ -22,8 +22,7 @@ const moneyToNumber = (money: IMoney | null | undefined): number => {
     return 0;
   }
   // 'units' puede ser un objeto Long, por lo que necesitamos convertirlo a número.
-  const units =
-    typeof money.units === 'number' ? money.units : Number(money.units || 0);
+  const units = typeof money.units === 'number' ? money.units : Number(money.units || 0);
   const nanos = money.nanos || 0;
   return units + nanos / 1e9;
 };
@@ -76,9 +75,7 @@ export const parseCompensation = async (
   const { protos } = await import('@google-cloud/talent');
 
   const baseCompensationEntry = compensationInfo.entries.find(
-    (entry) =>
-      entry.type ===
-      protos.google.cloud.talent.v4.CompensationInfo.CompensationType.BASE
+    (entry) => entry.type === protos.google.cloud.talent.v4.CompensationInfo.CompensationType.BASE
   );
 
   if (!baseCompensationEntry) return null;

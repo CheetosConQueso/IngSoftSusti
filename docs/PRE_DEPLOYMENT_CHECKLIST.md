@@ -307,17 +307,14 @@ cp ~/Downloads/chapatuchamba-cdd3a-545236e49c03.json functions/
 ## 📝 Notas Importantes
 
 1. **Primera sincronización puede tardar**
-
    - Validar sitios web toma tiempo
    - Aumentar timeout si es necesario
 
 2. **Límites de Google Cloud Talent Solution**
-
    - Verificar cuota asignada
    - Puede haber límites de request
 
 3. **Límites de Resend**
-
    - Plan gratuito: 3,000 emails/día
    - Verificar límites según plan
 

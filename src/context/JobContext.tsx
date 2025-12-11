@@ -22,7 +22,7 @@ import {
   getPublicCollectionPath,
   getPrivateCollectionPath,
 } from '@/firebase/firebase';
-import { JobOffer, UserPreferences, JobReport, Role, UserSession, StudentProfile } from '@/types';
+import { JobOffer, UserPreferences, JobReport, Role, UserSession, UserProfile } from '@/types';
 import { SEED_JOBS } from '@/data/seedData';
 
 interface JobFilters {
@@ -35,14 +35,14 @@ interface JobFilters {
 interface LocalUserData {
   savedJobs?: string[];
   preferences?: UserPreferences;
-  profile?: StudentProfile;
+  profile?: UserProfile;
 }
 
 interface JobContextType {
   jobs: JobOffer[];
   savedJobs: string[];
   preferences: UserPreferences;
-  studentProfile: StudentProfile | null;
+  studentProfile: UserProfile | null;
   userRole: Role;
   user: UserSession | null;
   isLoading: boolean;
@@ -51,7 +51,7 @@ interface JobContextType {
   toggleSaveJob: (jobId: string) => Promise<void>;
   updatePreferences: (prefs: Partial<UserPreferences>) => Promise<void>;
   addNewJob: (job: Omit<JobOffer, 'id' | 'postedAt'>) => Promise<void>;
-  updateStudentProfile: (profile: Partial<Omit<StudentProfile, 'uid'>>) => Promise<void>;
+  updateStudentProfile: (profile: Partial<Omit<UserProfile, 'uid'>>) => Promise<void>;
   uploadCV: (file: File) => Promise<string | null>;
   deleteCV: () => Promise<void>;
   deleteUserAccount: () => Promise<void>;
@@ -83,7 +83,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     experience: 'Sin experiencia',
     modality: 'Remoto',
   });
-  const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
+  const [studentProfile, setStudentProfile] = useState<UserProfile | null>(null);
   const [isJobsLoading, setIsJobsLoading] = useState(true);
   const [isUserLoading, setIsUserLoading] = useState(true);
   const [currentFilters, setCurrentFilters] = useState<JobFilters>({ keyword: '', location: '' });
@@ -134,7 +134,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       setIsJobsLoading(true);
       setCurrentFilters(filters);
       try {
-        const seeded = SEED_JOBS.map((j, idx) => ({ id: `seed-${idx}`, ...j } as JobOffer));
+        const seeded = SEED_JOBS.map((j, idx) => ({ id: `seed-${idx}`, ...j }) as JobOffer);
         const filteredJobs = seeded.filter(
           (job) =>
             (!filters.keyword ||
@@ -160,7 +160,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     try {
       const q = query(jobsRef, ...constraints);
       const snapshot = await getDocs(q);
-      const fetchedJobs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as JobOffer));
+      const fetchedJobs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as JobOffer);
       const filteredJobs = fetchedJobs.filter(
         (job) =>
           (!filters.keyword ||
@@ -175,7 +175,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
         // re-run query after seeding
         const snapshot2 = await getDocs(q);
         const fetchedJobs2 = snapshot2.docs.map(
-          (doc) => ({ id: doc.id, ...doc.data() } as JobOffer)
+          (doc) => ({ id: doc.id, ...doc.data() }) as JobOffer
         );
         const filteredJobs2 = fetchedJobs2.filter(
           (job) =>
@@ -249,7 +249,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
           if (data.savedJobs) setSavedJobs(data.savedJobs);
           if (data.preferences) setPreferences((prev) => ({ ...prev, ...data.preferences }));
         } else {
-          const defaultPrefs: UserPreferences = {
+          const defaultPrefs: Partial<UserPreferences> = {
             keywords: [],
             minSalary: 0,
             locations: ['Remoto'],
@@ -274,9 +274,9 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       profileDocRef,
       (docSnapshot) => {
         if (docSnapshot.exists()) {
-          setStudentProfile(docSnapshot.data() as StudentProfile);
+          setStudentProfile(docSnapshot.data() as UserProfile);
         } else {
-          const defaultProfile: StudentProfile = {
+          const defaultProfile: UserProfile = {
             uid: userId,
             name: currentUserSession.email.split('@')[0] || 'Nuevo Candidato',
             headline: 'Busco mi primera oportunidad profesional.',
@@ -416,12 +416,12 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     }
   };
 
-  const updateStudentProfile = async (profileUpdate: Partial<Omit<StudentProfile, 'uid'>>) => {
+  const updateStudentProfile = async (profileUpdate: Partial<Omit<UserProfile, 'uid'>>) => {
     if (!currentUserSession) return;
     const userId = currentUserSession.uid;
     const updated = studentProfile
-      ? ({ ...studentProfile, ...profileUpdate } as StudentProfile)
-      : ({ uid: userId, ...profileUpdate } as StudentProfile);
+      ? ({ ...studentProfile, ...profileUpdate } as UserProfile)
+      : ({ uid: userId, ...profileUpdate } as UserProfile);
     setStudentProfile(updated);
     if (!db) {
       const local = readLocalData(userId) || {};
@@ -434,7 +434,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     try {
       await setDoc(profileDocRef, profileUpdate, { merge: true });
       setStudentProfile((prev) =>
-        prev ? ({ ...prev, ...profileUpdate } as StudentProfile) : null
+        prev ? ({ ...prev, ...profileUpdate } as UserProfile) : null
       );
     } catch (error) {
       console.error('Error updating student profile:', error);
@@ -451,9 +451,9 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       if (!db) {
         try {
           if (typeof window !== 'undefined') localStorage.removeItem(localStorageKey(userId));
-          } catch (e) {
-            console.warn('Could not remove localStorage key for user', userId, e);
-          }
+        } catch (e) {
+          console.warn('Could not remove localStorage key for user', userId, e);
+        }
         setStudentProfile(null);
         setSavedJobs([]);
         setPreferences((prev) => ({ ...prev, minSalary: 0 }));

@@ -1,4 +1,4 @@
-import { JobListing } from './jobSearchService';
+import type { JobListing } from '@/firebase/firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 export interface EmailNotification {

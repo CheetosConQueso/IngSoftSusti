@@ -1,5 +1,11 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { getAuth, onAuthStateChanged, signOut, User, signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signOut,
+  User,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
@@ -14,8 +20,8 @@ export interface JobListing {
   company: string;
   location: string;
   salary?: {
-    min: number;
-    max: number;
+    min?: number; // Hacemos min opcional para coincidir con functions/src/utils/types.ts
+    max?: number; // Hacemos max opcional para coincidir con functions/src/utils/types.ts
     currency: string;
   };
   description?: string;
@@ -99,7 +105,8 @@ export const useFirebaseAuth = () => {
       admin: { email: 'admin@test.com', password: 'password123' },
     };
 
-    if (!role || !credentials[role]) throw new Error('Rol de usuario no válido para el inicio de sesión.');
+    if (!role || !credentials[role])
+      throw new Error('Rol de usuario no válido para el inicio de sesión.');
 
     await signInWithEmailAndPassword(auth, credentials[role].email, credentials[role].password);
   };

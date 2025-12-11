@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Role, Screen } from '@/types'; // Import Screen type from types.ts
+import { Screen, UserSession } from '@/types'; // Import Screen type from types.ts
 import { useFirebaseAuth } from '@/firebase/firebase';
 import { JobProvider } from '@/context/JobContext';
 
@@ -10,16 +10,23 @@ import MobileHeader from '@/components/navigation/MobileHeader';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import ScreenContent from '@/components/layout/ScreenContent';
 
-import LoginScreen from '@/pages/LoginScreen';
+import LoginScreen from './screens/auth/LoginScreen';
+
+interface UseAuthReturn {
+  currentUserSession: UserSession | null;
+  authLoading: boolean;
+  userLogout: () => void;
+}
 
 const App: React.FC = () => {
-  const { currentUserSession, authLoading, userLogin, userLogout } = useFirebaseAuth();
-
+  // El hook de autenticación ahora maneja el login/registro internamente.
+  const { currentUserSession, authLoading, userLogout } = useFirebaseAuth() as UseAuthReturn;
+  
   // El 'userRole' es derivado directamente de 'currentUserSession'
   // const [userRole, setUserRole] = useState<Role>(null); // <- Eliminado
   const userRole = currentUserSession?.role || null;
 
-  const [currentScreen, setCurrentScreen] = useState<Screen>('home');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('user_home');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -27,28 +34,13 @@ const App: React.FC = () => {
       if (currentUserSession) {
         // La pantalla se ajusta en base al rol de la sesión
         const role = currentUserSession.role;
-        if (role === 'admin') setCurrentScreen('admin_dash');
-        else if (role === 'recruiter') setCurrentScreen('recruiter_dash');
-        else setCurrentScreen('student_home');
+        setCurrentScreen(role === 'admin' ? 'admin_dash' : 'user_home');
       } else {
         // Si no hay sesión, vuelve a la pantalla inicial
-        setCurrentScreen('student_home');
+        setCurrentScreen('user_home');
       }
     }
   }, [currentUserSession, authLoading]);
-
-  const handleLogin = (role: Role) => {
-    // La lógica de login ahora solo llama a la función del hook.
-    // La UI reaccionará automáticamente a los cambios en `currentUserSession`.
-    (async () => {
-      try {
-        await userLogin(role);
-      } catch (error) {
-        console.error('Login failed:', error);
-        alert(`Error al iniciar sesión: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    })();
-  };
 
   const handleLogout = () => userLogout();
 
@@ -61,9 +53,10 @@ const App: React.FC = () => {
     return <LoadingSpinner />;
   }
 
-  // Si no hay sesión de usuario, se renderiza la pantalla de login.
+  // Si no hay sesión de usuario, se renderiza la pantalla de login/registro.
+  // Se asume que LoginScreen ahora contiene la lógica para registrarse e iniciar sesión.
   if (!currentUserSession) {
-    return <LoginScreen onLogin={handleLogin} />;
+    return <LoginScreen />;
   }
 
   // Layout principal para usuarios autenticados

@@ -64,7 +64,10 @@ export const grantAdminRoleCallable = onCall(async (request) => {
   //    Esto corrige el error de que la propiedad `email` no existe en el tipo.
   const email = (data as { email?: unknown }).email;
   if (!email || typeof email !== 'string') {
-    throw new HttpsError('invalid-argument', 'La función debe ser llamada con el argumento "email".');
+    throw new HttpsError(
+      'invalid-argument',
+      'La función debe ser llamada con el argumento "email".'
+    );
   }
 
   try {

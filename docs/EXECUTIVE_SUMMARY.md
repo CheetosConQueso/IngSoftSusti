@@ -322,20 +322,17 @@ Se implementó una **solución completa de automatización de búsqueda de emple
 ## 🚀 Próximos Pasos
 
 1. **Inmediato**
-
    - [ ] npm install en functions/
    - [ ] npm run build
    - [ ] firebase deploy --only functions
 
 2. **Testing**
-
    - [ ] Llamar POST /syncJobsFromTalentSolution
    - [ ] Verificar datos en Firestore
    - [ ] Testear envío de emails
    - [ ] Verificar logs
 
 3. **Optimización**
-
    - [ ] Ajustar scores de matching según feedback
    - [ ] Mejorar templates de email
    - [ ] Aumentar frecuencia de sincronización si es necesario

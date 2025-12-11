@@ -123,7 +123,6 @@
 **Estado**: ✅ COMPLETADA
 
 - **Archivos**:
-
   - `functions/src/index.ts` - Todas las funciones
   - `firebase.json` - Configuración de emuladores
   - `firestore.rules` - Reglas de seguridad

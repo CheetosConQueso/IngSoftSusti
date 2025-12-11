@@ -178,8 +178,8 @@ export class ResendService {
     <div class="header">
       <h1>Hola ${userName}! 👋</h1>
       <p>Hemos encontrado ${jobs.length} ${
-      jobs.length === 1 ? 'nueva oportunidad' : 'nuevas oportunidades'
-    } que se ajustan a tu perfil</p>
+        jobs.length === 1 ? 'nueva oportunidad' : 'nuevas oportunidades'
+      } que se ajustan a tu perfil</p>
     </div>
     
     <div class="jobs">

@@ -51,10 +51,7 @@ export const sendJobNotificationEmail = onCall<SendEmailData>(
     // 3. Validación de Datos de Entrada
     const { userEmail, userName, jobs } = request.data;
     if (!userEmail || !userName || !jobs) {
-      throw new HttpsError(
-        'invalid-argument',
-        'Faltan datos para enviar el correo.'
-      );
+      throw new HttpsError('invalid-argument', 'Faltan datos para enviar el correo.');
     }
 
     // 4. Lógica Principal: Envío de Correo
@@ -71,10 +68,7 @@ export const sendJobNotificationEmail = onCall<SendEmailData>(
 
       if (error) {
         logger.error('Error al enviar correo con Resend:', error);
-        throw new HttpsError(
-          'internal',
-          'El servicio de correo no pudo procesar la solicitud.'
-        );
+        throw new HttpsError('internal', 'El servicio de correo no pudo procesar la solicitud.');
       }
 
       return { success: true, messageId: responseData?.id };
@@ -136,8 +130,8 @@ function generateEmailHtml(jobs: JobListing[], userName: string): string {
                 ? `
               <span style="background: #dbeafe; color: #1e40af; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;">
                 💰 $${Math.round(job.salary.min / 1000)}k - $${Math.round(
-                    job.salary.max / 1000
-                  )}k USD
+                  job.salary.max / 1000
+                )}k USD
               </span>
             `
                 : ''
@@ -179,8 +173,8 @@ function generateEmailHtml(jobs: JobListing[], userName: string): string {
             </h2>
             <p style="margin: 0 0 20px 0; color: #4b5563; font-size: 14px; line-height: 1.6;">
               Encontramos <strong>${jobs.length}</strong> nueva${
-    jobs.length !== 1 ? 's' : ''
-  } oferta${jobs.length !== 1 ? 's' : ''} que coinciden con tus preferencias.
+                jobs.length !== 1 ? 's' : ''
+              } oferta${jobs.length !== 1 ? 's' : ''} que coinciden con tus preferencias.
             </p>
             <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
               ${jobCards}

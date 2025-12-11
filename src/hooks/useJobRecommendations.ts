@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import jobStorageService from '@/services/jobStorageService';
-import { JobListing } from '@/services/jobSearchService';
 
 // Tipo genérico para trabajar con cualquier tipo de job
 interface JobWithId {
@@ -52,26 +50,14 @@ export const useJobRecommendations = <T extends JobWithId = JobWithId>(
       setError(null);
 
       try {
-        // Convertir los trabajos al formato `JobListing` que espera el servicio de notificaciones.
-        // Esto asegura que propiedades requeridas como `location` y `jobUrl` siempre existan.
-        const jobsForMatching: JobListing[] = allJobs.map((job) => ({
-          id: job.id,
-          title: job.title,
-          company: job.company,
-          location: job.location || '',
-          jobUrl: job.jobUrl || '',
-          description: job.description || '',
-          skills: job.skills || [],
-          employmentType: job.employmentType,
-          // `JobListing` espera un objeto de salario, no un string.
-          salary: typeof job.salary === 'object' ? job.salary : undefined,
-        }));
-
-        const result = await jobStorageService.getRecentJobsForNotification(
-          userId,
-          jobsForMatching,
-          matchThreshold
-        );
+        // FIXME: The logic for getting recommendations needs to be implemented.
+        // The previous call to `jobStorageService.getRecentJobsForNotification` is obsolete.
+        // A new client-side matching logic or a backend endpoint for recommendations is needed.
+        // For now, returning an empty result.
+        const result = {
+          jobs: [],
+          scores: {},
+        };
 
         // Mapear resultados de vuelta al tipo original
         const recommendedIds = new Set(result.jobs.map((j) => j.id));

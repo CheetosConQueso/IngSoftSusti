@@ -10,7 +10,14 @@ interface SidebarItemProps {
   onItemClick?: () => void; // Optional callback for when an item is clicked (e.g., to close mobile menu)
 }
 
-const SidebarItem: React.FC<SidebarItemProps> = ({ screen, icon: Icon, label, currentScreen, setCurrentScreen, onItemClick }) => {
+const SidebarItem: React.FC<SidebarItemProps> = ({
+  screen,
+  icon: Icon,
+  label,
+  currentScreen,
+  setCurrentScreen,
+  onItemClick,
+}) => {
   return (
     <button
       onClick={() => {

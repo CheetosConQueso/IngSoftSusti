@@ -162,19 +162,19 @@ const ReportsScreen: React.FC<ReportsScreenProps> = ({ jobs = [] }) => {
               </h3>
               <div className="space-y-3">
                 {Object.entries(analytics.employmentTypeDistribution)
-                  .sort(([, countA], [, countB]) => countB - countA)
+                  .sort(([, countA], [, countB]) => Number(countB) - Number(countA))
                   .map(([type, count]) => (
                     <div key={type}>
                       <div className="flex justify-between mb-1">
                         <span className="text-sm font-medium text-gray-700">{type}</span>
                         <span className="text-sm text-gray-600">
-                          {count} ({Math.round((count / analytics.totalJobs) * 100)}%)
+                          {count} ({Math.round((Number(count) / analytics.totalJobs) * 100)}%)
                         </span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
                           className="bg-blue-600 h-2 rounded-full transition-all"
-                          style={{ width: `${(count / analytics.totalJobs) * 100}%` }}
+                          style={{ width: `${(Number(count) / analytics.totalJobs) * 100}%` }}
                         ></div>
                       </div>
                     </div>

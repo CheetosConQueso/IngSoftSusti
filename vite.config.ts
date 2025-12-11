@@ -1,29 +1,14 @@
-import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
   server: {
     port: 3000,
     host: '0.0.0.0',
   },
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-        '@/components': path.resolve(__dirname, 'src/components'),
-        '@/screens': path.resolve(__dirname, 'src/screens'),
-        '@/services': path.resolve(__dirname, 'src/services'),
-        '@/context': path.resolve(__dirname, 'src/context'),
-        '@/firebase': path.resolve(__dirname, 'src/firebase'),
-        '@/config': path.resolve(__dirname, 'src/config'),
-        '@/constants': path.resolve(__dirname, 'src/config/constants'),
-        '@/types': path.resolve(__dirname, 'src/types'),
-        '@/hooks': path.resolve(__dirname, 'src/hooks'),
-        '@/data': path.resolve(__dirname, 'src/data'),
-        '@/utils': path.resolve(__dirname, 'src/utils'),
-    },
-  },
+  // El plugin `tsconfigPaths` leerá automáticamente los paths de tu `tsconfig.json`.
+  plugins: [react(), tsconfigPaths()],
   build: {
     rollupOptions: {
       output: {

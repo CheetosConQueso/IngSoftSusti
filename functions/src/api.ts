@@ -96,9 +96,7 @@ app.post('/searchJobs', async (req: Request, res: Response) => {
     });
 
     const resolvedJobs = await Promise.all(jobPromises);
-    const jobs = resolvedJobs.filter(
-      (job): job is NonNullable<typeof job> => job !== null
-    );
+    const jobs = resolvedJobs.filter((job): job is NonNullable<typeof job> => job !== null);
 
     res.status(200).json({ jobs });
   } catch (error: unknown) {

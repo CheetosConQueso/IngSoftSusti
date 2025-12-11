@@ -1,34 +1,48 @@
+// old path: src/screens/student/ProfileScreen.tsx
+// new path: src/screens/user/ProfileScreen.tsx
+// Comentario: El archivo ha sido movido a la nueva carpeta 'user'.
+// Se ha actualizado para usar 'userService' en lugar de 'jobStorageService'.
+
 import React, { useState, useEffect } from 'react';
 import {
+  // Icons
   Mail,
   Phone,
   MapPin,
-  FileText,
-  Upload,
   Save,
   LogOut,
   Plus,
   X,
   Camera,
 } from 'lucide-react';
-
-import { useJobs } from '@/context/JobContext';
+import { useAuth } from '@/auth/AuthContext'; // Para obtener el usuario actual
+import { userService } from '@/services/userService'; // Para interactuar con la BD
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import type { UserProfile } from '@/types';
 
 interface ProfileScreenProps {
   onLogout?: () => void;
+  onboardingMode?: boolean;
+  onProfileComplete?: () => void;
 }
 
-const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
-  const { studentProfile, updateStudentProfile } = useJobs();
-  const [isEditing, setIsEditing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'personal' | 'skills' | 'documents'>('personal');
+const ProfileScreen: React.FC<ProfileScreenProps> = ({
+  onLogout,
+  onboardingMode = false,
+  onProfileComplete,
+}) => {
+  const { user } = useAuth(); // Obtener el usuario de nuestro contexto de autenticación
+  const [isEditing, setIsEditing] = useState(onboardingMode);
+  const [activeTab, setActiveTab] = useState<'personal' | 'skills'>('personal');
 
-  // Formulario de información personal
   const [profile, setProfile] = useState({
-    fullName: 'Usuario',
+    firstName: '',
+    lastName: '',
     email: '',
     phone: '',
     location: '',
+    age: '',
     bio: '',
     profileImage: 'https://api.dicebear.com/7.x/avataaars/svg?seed=usuario',
   });
@@ -36,17 +50,30 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (studentProfile) {
-      setProfile((prev) => ({
-        fullName: studentProfile.name || prev.fullName,
-        email: typeof studentProfile?.uid === 'string' ? `${studentProfile.uid}@local` : prev.email,
-        phone: prev.phone,
-        location: prev.headline || prev.location,
-        bio: studentProfile.headline || prev.bio,
-        profileImage: prev.profileImage,
-      }));
-    }
-  }, [studentProfile]);
+    const fetchProfile = async () => {
+      if (user?.uid) {
+        const profileData = await userService.getUserProfile(user.uid);
+        if (profileData) {
+          setProfile({
+            firstName: profileData.firstName || '',
+            lastName: profileData.lastName || '',
+            email: user.email || profileData.email || '', // El email de auth es la fuente de verdad
+            phone: profileData.phone || '',
+            location: profileData.location || '',
+            age: profileData.age ? String(profileData.age) : '',
+            bio: profileData.headline || '',
+            profileImage: `https://api.dicebear.com/7.x/avataaars/svg?seed=${
+              profileData.firstName || 'user'
+            }`,
+          });
+        } else if (user.email) {
+          // Fallback si no hay perfil en DB pero sí usuario autenticado
+          setProfile((prev) => ({ ...prev, email: user.email! }));
+        }
+      }
+    };
+    void fetchProfile();
+  }, [user]);
 
   const [skills, setSkills] = useState([
     { id: 1, name: 'React', level: 'Avanzado' },
@@ -57,11 +84,6 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
 
   const [newSkill, setNewSkill] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState('Intermedio');
-
-  const [documents, setDocuments] = useState([
-    { id: 1, name: 'CV_Juan_Garcia.pdf', uploadedAt: '2024-01-15', size: '245 KB' },
-    { id: 2, name: 'Certificado_React.pdf', uploadedAt: '2024-01-10', size: '120 KB' },
-  ]);
 
   const handleAddSkill = () => {
     if (newSkill.trim()) {
@@ -83,16 +105,45 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
   };
 
   const handleSaveProfile = async () => {
+    if (!user?.uid) {
+      setMessage('Error: No se ha podido identificar al usuario.');
+      setSaving(false);
+      return;
+    }
     setSaving(true);
+    setMessage(null);
+
+    if (
+      onboardingMode &&
+      (!profile.firstName ||
+        !profile.lastName ||
+        !profile.phone ||
+        !profile.location ||
+        !profile.age)
+    ) {
+      setMessage('Por favor, completa todos los campos obligatorios para continuar.');
+      setSaving(false);
+      return;
+    }
+
     try {
-      await updateStudentProfile({
-        name: profile.fullName,
+      const profileData: Partial<UserProfile> = {
+        name: `${profile.firstName} ${profile.lastName}`.trim(),
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        phone: profile.phone,
+        location: profile.location,
+        age: Number(profile.age) || undefined,
         headline: profile.bio,
         skills: skills.map((s) => s.name),
-        cvUrl: studentProfile?.cvUrl || null
-      });
+      };
+      await userService.saveUserProfile(user.uid, profileData);
       setMessage('Perfil guardado correctamente');
-      setIsEditing(false);
+      if (onboardingMode && onProfileComplete) {
+        onProfileComplete();
+      } else {
+        setIsEditing(false);
+      }
       setTimeout(() => setMessage(null), 2500);
     } catch (e) {
       console.error('Error saving profile', e);
@@ -102,16 +153,125 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
     }
   };
 
-  const handleUploadDocument = () => {
-    // Simular carga de documento
-    const newDoc = {
-      id: Date.now(),
-      name: `Documento_${new Date().toISOString().split('T')[0]}.pdf`,
-      uploadedAt: new Date().toLocaleDateString('es-ES'),
-      size: '150 KB',
-    };
-    setDocuments([...documents, newDoc]);
-  };
+  const renderPersonalInformationForm = () => (
+    <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+          <Input
+            type="text"
+            value={profile.firstName}
+            onChange={(e) => setProfile({ ...profile, firstName: e.target.value })}
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Apellido</label>
+          <Input
+            type="text"
+            value={profile.lastName}
+            onChange={(e) => setProfile({ ...profile, lastName: e.target.value })}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Email (no se puede cambiar)
+          </label>
+          <Input type="email" value={profile.email} readOnly />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+          <Input
+            type="tel"
+            value={profile.phone}
+            onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">País de Residencia</label>
+          <Input
+            type="text"
+            value={profile.location}
+            onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Edad</label>
+          <Input
+            type="number"
+            value={profile.age}
+            onChange={(e) => setProfile({ ...profile, age: e.target.value })}
+            required
+          />
+        </div>
+      </div>
+
+      {!onboardingMode && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Descripción Personal
+          </label>
+          <textarea
+            value={profile.bio}
+            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+            rows={3}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`p-3 rounded-lg text-sm ${
+            message.includes('Error') || message.includes('completa')
+              ? 'bg-red-100 text-red-700'
+              : 'bg-green-100 text-green-700'
+          }`}
+        >
+          {message}
+        </div>
+      )}
+
+      <div className="flex gap-3 pt-2">
+        <Button onClick={handleSaveProfile} isLoading={saving} fullWidth>
+          <Save size={18} />
+          {onboardingMode ? 'Guardar y Continuar' : 'Guardar Cambios'}
+        </Button>
+        {!onboardingMode && (
+          <Button onClick={() => setIsEditing(false)} variant="secondary">
+            Cancelar
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+
+  if (onboardingMode) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-xl">
+          <div className="bg-white border border-gray-200 rounded-lg p-6 sm:p-8">
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-gray-800">Completa tu Perfil</h1>
+              <p className="text-gray-600 mt-2">
+                Necesitamos algunos datos más para personalizar tu experiencia.
+              </p>
+            </div>
+            {renderPersonalInformationForm()}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -132,7 +292,9 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
               )}
             </div>
             <div>
-              <h1 className="text-3xl font-bold">{profile.fullName}</h1>
+              <h1 className="text-3xl font-bold">
+                {`${profile.firstName} ${profile.lastName}`.trim()}
+              </h1>
               <p className="opacity-90">{profile.bio}</p>
             </div>
           </div>
@@ -159,11 +321,10 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
           {[
             { id: 'personal', label: '👤 Información Personal' },
             { id: 'skills', label: '💡 Habilidades' },
-            { id: 'documents', label: '📄 Documentos' },
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as 'personal' | 'skills' | 'documents')}
+              onClick={() => setActiveTab(tab.id as 'personal' | 'skills')}
               className={`px-4 py-2 font-medium transition-colors ${
                 activeTab === tab.id
                   ? 'text-blue-600 border-b-2 border-blue-600'
@@ -192,102 +353,14 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
           </div>
 
           {isEditing ? (
-            <form className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Nombre Completo
-                </label>
-                <input
-                  type="text"
-                  value={profile.fullName}
-                  onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={profile.email}
-                    onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
-                  <input
-                    type="tel"
-                    value={profile.phone}
-                    onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
-                <input
-                  type="text"
-                  value={profile.location}
-                  onChange={(e) => setProfile({ ...profile, location: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Descripción Personal
-                </label>
-                <textarea
-                  value={profile.bio}
-                  onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                  rows={4}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              {message && (
-                <div
-                  className={`p-3 rounded-lg text-sm ${
-                    message.includes('Error')
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-green-100 text-green-700'
-                  }`}
-                >
-                  {message}
-                </div>
-              )}
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={handleSaveProfile}
-                  disabled={saving}
-                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2 disabled:bg-green-400 disabled:cursor-not-allowed"
-                >
-                  {saving ? (
-                    <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                  ) : (
-                    <Save size={18} />
-                  )}
-                  {saving ? 'Guardando...' : 'Guardar Cambios'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
+            renderPersonalInformationForm()
           ) : (
             <div className="space-y-4">
               <div>
                 <p className="text-sm text-gray-600">Nombre Completo</p>
-                <p className="text-lg font-medium text-gray-900">{profile.fullName}</p>
+                <p className="text-lg font-medium text-gray-900">
+                  {`${profile.firstName} ${profile.lastName}`.trim()}
+                </p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Email</p>
@@ -298,8 +371,12 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
                 <p className="text-lg font-medium text-gray-900">{profile.phone}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-600">Ubicación</p>
+                <p className="text-sm text-gray-600">País de Residencia</p>
                 <p className="text-lg font-medium text-gray-900">{profile.location}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600">Edad</p>
+                <p className="text-lg font-medium text-gray-900">{profile.age}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Descripción</p>
@@ -364,49 +441,6 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout }) => {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {activeTab === 'documents' && (
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <h2 className="text-2xl font-bold mb-6">Documentos y Certificados</h2>
-
-          {documents.length > 0 ? (
-            <div className="space-y-3 mb-6">
-              {documents.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200 hover:shadow-md transition-shadow"
-                >
-                  <div className="flex items-center gap-3">
-                    <FileText className="text-blue-600" size={24} />
-                    <div>
-                      <p className="font-semibold text-gray-900">{doc.name}</p>
-                      <p className="text-sm text-gray-600">
-                        {doc.uploadedAt} • {doc.size}
-                      </p>
-                    </div>
-                  </div>
-                  <button className="text-blue-600 hover:text-blue-700 font-medium">
-                    Descargar
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 mb-6">
-              <FileText className="mx-auto text-gray-300 mb-3" size={48} />
-              <p className="text-gray-600">No hay documentos subidos aún</p>
-            </div>
-          )}
-
-          <button
-            onClick={handleUploadDocument}
-            className="w-full px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg text-blue-600 font-semibold hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
-          >
-            <Upload size={20} />
-            Subir Documento (CV, Certificados, etc.)
-          </button>
         </div>
       )}
     </div>

@@ -9,7 +9,13 @@ interface NavItemMobileProps {
   setCurrentScreen: (screen: Screen) => void;
 }
 
-const NavItemMobile: React.FC<NavItemMobileProps> = ({ screen, icon: Icon, label, currentScreen, setCurrentScreen }) => {
+const NavItemMobile: React.FC<NavItemMobileProps> = ({
+  screen,
+  icon: Icon,
+  label,
+  currentScreen,
+  setCurrentScreen,
+}) => {
   return (
     <button
       onClick={() => setCurrentScreen(screen)}

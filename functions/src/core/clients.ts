@@ -16,7 +16,9 @@ export function getResendClient(): Resend {
       resendClient = new Resend(resendApiKey);
       logger.info('[CLIENTS] Resend client initialized.');
     } else {
-      logger.error('[CLIENTS] RESEND_API_KEY secret not available. Resend client cannot be initialized.');
+      logger.error(
+        '[CLIENTS] RESEND_API_KEY secret not available. Resend client cannot be initialized.'
+      );
       throw new Error('RESEND_API_KEY secret is not configured or available.');
     }
   }

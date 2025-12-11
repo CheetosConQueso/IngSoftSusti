@@ -129,7 +129,7 @@ export interface JobListing {
   salary?: {
     min?: number;
     max?: number;
-    string: string;
+    currency: string;
   };
   _searchKeywords: string[]; // Campo interno para búsquedas, no se muestra en la UI
 }

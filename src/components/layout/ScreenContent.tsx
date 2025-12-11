@@ -1,15 +1,18 @@
+// old path: src/components/layout/ScreenContent.tsx
+// new path: src/components/layout/ScreenContent.tsx
+// Comentario: Se han actualizado las rutas de importación para reflejar el cambio de 'screens/student' a 'screens/user' y el renombramiento de 'GuardadoScreen'.
+
 import React from 'react';
 import { Screen, UserSession } from '@/types';
 
 // Importa todas las pantallas que se possono renderizar en el layout principal
-import AdminDashboard from '@/screens/admin/AdminDashboard';
-import JobSearchScreen from '@/screens/student/JobSearchScreen';
-import NotificationsScreen from '@/screens/student/NotificationsScreen';
-import PreferencesScreen from '@/screens/student/PreferencesScreen';
-import ProfileScreen from '@/screens/student/ProfileScreen';
-import RecruiterDashboard from '@/screens/recruiter/RecruiterDashboard';
-import ReportsScreen from '@/screens/student/ReportsScreen';
-import GuardadoScreen from '@/screens/student/GuardadoScreen';
+import AdminDashboard from '@/screens/admin/AdminDashboardScreen';
+import JobSearchScreen from '@/screens/user/JobSearchScreen';
+import NotificationsScreen from '@/screens/user/NotificationsScreen';
+import PreferencesScreen from '@/screens/user/PreferencesScreen';
+import ProfileScreen from '@/screens/user/ProfileScreen';
+import ReportsScreen from '@/screens/user/ReportsScreen';
+import SavedJobsScreen from '@/screens/user/SavedJobsScreen';
 
 interface ScreenContentProps {
   currentScreen: Screen;
@@ -18,15 +21,16 @@ interface ScreenContentProps {
 }
 
 // Un mapa para renderizar la pantalla correcta de forma limpia y escalable.
-const screenMap: { [key in Screen]?: React.ComponentType<Omit<ScreenContentProps, 'currentScreen'>> } = {
-  student_home: JobSearchScreen,
-  saved: GuardadoScreen,
+const screenMap: {
+  [key in Screen]?: React.ComponentType<Omit<ScreenContentProps, 'currentScreen'>>;
+} = {
+  user_home: JobSearchScreen,
+  saved: SavedJobsScreen,
   reports: ReportsScreen,
   notifications: NotificationsScreen,
   profile: ProfileScreen,
   preferences: PreferencesScreen,
   admin_dash: AdminDashboard,
-  recruiter_dash: RecruiterDashboard,
 };
 
 const ScreenContent: React.FC<ScreenContentProps> = ({ currentScreen, ...props }) => {
