@@ -3,8 +3,9 @@
  * Verifica expiración, disponibilidad del sitio web, etc.
  */
 
-import { RawJob, CleanJob, ValidationResult } from '../utils/types';
+import { RawJob, CleanJob, ValidationResult } from '../types';
 import * as functions from 'firebase-functions';
+import * as admin from 'firebase-admin';
 import axios from 'axios';
 
 export class JobValidationService {
@@ -55,7 +56,8 @@ export class JobValidationService {
    */
   static isJobExpired(job: RawJob): boolean {
     if (!job.expiryDate) return false;
-    return new Date(job.expiryDate) < new Date();
+    const expiry = job.expiryDate instanceof admin.firestore.Timestamp ? job.expiryDate.toDate() : job.expiryDate;
+    return new Date(expiry) < new Date();
   }
 
   /**
@@ -117,9 +119,35 @@ export class JobValidationService {
     }
 
     return {
+      // Spread rawJob to get most properties like title, company, description, etc.
       ...rawJob,
+      // Spread the validation result to include `errors` and `warnings`.
+      ...validation,
+      // Explicitly override `isValid` with the final calculated value.
       isValid: validation.isValid && !isExpired && isWebsiteAvailable,
-      validatedAt: new Date(),
+
+      // Override optional properties from RawJob to ensure they are strings for CleanJob.
+      title: rawJob.title || 'Sin título',
+      company: rawJob.company || 'Empresa no especificada',
+      location: rawJob.location || 'Ubicación no especificada',
+      description: rawJob.description || '',
+      jobUrl: rawJob.jobUrl || '',
+
+      // Manually add the missing properties to conform to the JobListing interface.
+      source: rawJob.sourceId,
+      postedAt: rawJob.postedDate
+        ? rawJob.postedDate instanceof Date
+          ? admin.firestore.Timestamp.fromDate(rawJob.postedDate)
+          : rawJob.postedDate
+        : rawJob.fetchedAt, // Fallback to fetchedAt if postedDate is missing
+      createdAt: rawJob.createdAt
+        ? rawJob.createdAt instanceof Date
+          ? admin.firestore.Timestamp.fromDate(rawJob.createdAt)
+          : rawJob.createdAt
+        : undefined,
+      status: validation.isValid && !isExpired && isWebsiteAvailable ? 'active' : 'inactive',
+      // Add properties specific to the CleanJob interface.
+      validatedAt: admin.firestore.Timestamp.now(),
       validationNotes: [
         ...validation.errors,
         ...validation.warnings,
@@ -128,6 +156,7 @@ export class JobValidationService {
       ]
         .filter(Boolean)
         .join(' | '),
+      // Add calculated validation properties.
       isExpired,
       isWebsiteAvailable,
       website: rawJob.jobUrl,

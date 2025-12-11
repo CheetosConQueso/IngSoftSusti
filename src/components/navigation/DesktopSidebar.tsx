@@ -3,7 +3,6 @@ import {
   Briefcase,
   Search,
   Bookmark,
-  BarChart2,
   Bell,
   User,
   Settings,
@@ -54,14 +53,6 @@ const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               onItemClick={onItemClick}
             />
             <SidebarItem
-              screen="reports"
-              icon={BarChart2}
-              label="Reportes"
-              currentScreen={currentScreen}
-              setCurrentScreen={setCurrentScreen}
-              onItemClick={onItemClick}
-            />
-            <SidebarItem
               screen="notifications"
               icon={Bell}
               label="Notificaciones"
@@ -81,16 +72,7 @@ const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             onItemClick={onItemClick}
           />
         )}
-        {userRole === 'recruiter' && (
-          <SidebarItem
-            screen="recruiter_dash"
-            icon={Briefcase}
-            label="Recruiter Dashboard"
-            currentScreen={currentScreen}
-            setCurrentScreen={setCurrentScreen}
-            onItemClick={onItemClick}
-          />
-        )}
+        
       </nav>
       <div className="mt-auto">
         <SidebarItem

@@ -7,7 +7,7 @@ import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { logger } from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { db } from '../core/firebase';
-import { JobListing } from '../utils/types';
+import { JobListing } from '../types';
 
 const DAILY_MIDNIGHT_SCHEDULE = '0 0 * * *';
 

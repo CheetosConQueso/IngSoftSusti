@@ -5,7 +5,6 @@
 
 import {
   collection,
-  addDoc,
   setDoc,
   query,
   where,
@@ -18,10 +17,12 @@ import {
   limit,
   Timestamp,
   documentId,
+  onSnapshot,
+  writeBatch,
   QueryConstraint,
 } from 'firebase/firestore';
 import { db, collections, JobListing } from '@/firebase/firebase';
-import { SavedJob, EmailHistoryLog } from '@/types';
+import { SavedJob, UserNotification } from '@/types';
 
 /**
  * Servicio para interactuar con las colecciones de trabajos en Firestore.
@@ -60,15 +61,21 @@ class JobService {
       // 1. Obtener las referencias de los trabajos guardados por el usuario
       const q = query(collection(db, `users/${userId}/saved_jobs`), orderBy('savedAt', 'desc'));
       const savedJobsSnapshot = await getDocs(q);
-      const savedJobsRefs = savedJobsSnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...(doc.data() as Omit<SavedJob, 'id' | 'job'>),
-      }));
+      const savedJobsData = savedJobsSnapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          jobId: data.jobId,
+          userId: data.userId,
+          notes: data.notes,
+          savedAt: data.savedAt as Timestamp, // Keep as Timestamp temporarily
+        };
+      });
 
-      if (savedJobsRefs.length === 0) return [];
+      if (savedJobsData.length === 0) return [];
 
       // 2. Obtener los detalles completos de los trabajos desde la colección 'jobs'
-      const jobIds = savedJobsRefs.map((ref) => ref.jobId);
+      const jobIds = savedJobsData.map((ref) => ref.jobId);
       const jobsQuery = query(collection(db, collections.JOBS), where(documentId(), 'in', jobIds));
       const jobsSnapshot = await getDocs(jobsQuery);
       const jobsMap = new Map(
@@ -81,10 +88,19 @@ class JobService {
       );
 
       // 3. Combinar los datos
-      const savedJobs: SavedJob[] = savedJobsRefs
-        .map((savedRef) => {
-          const jobDetails = jobsMap.get(savedRef.jobId);
-          return jobDetails ? { ...savedRef, job: jobDetails } : null;
+      const savedJobs: SavedJob[] = savedJobsData
+        .map((savedData) => {
+          const jobDetails = jobsMap.get(savedData.jobId);
+          return jobDetails
+            ? ({
+                id: savedData.id,
+                jobId: savedData.jobId,
+                userId: savedData.userId,
+                notes: savedData.notes,
+                savedAt: savedData.savedAt.toDate(), // Convert Timestamp to Date here
+                job: jobDetails,
+              } as SavedJob)
+            : null;
         })
         .filter((job): job is SavedJob => job !== null);
 
@@ -117,12 +133,97 @@ class JobService {
         const postedAt =
           jobData.postedAt instanceof Timestamp ? jobData.postedAt.toDate() : jobData.postedAt;
         const jobDetails: JobListing = { ...jobData, id: jobSnap.id, postedAt } as JobListing;
-        return { id: savedJobSnap.id, ...savedJobData, job: jobDetails } as SavedJob;
+        return {
+          id: savedJobSnap.id,
+          jobId: savedJobData.jobId,
+          userId: savedJobData.userId,
+          notes: savedJobData.notes,
+          savedAt: (savedJobData.savedAt as Timestamp).toDate(),
+          job: jobDetails,
+        } as SavedJob;
       }
       return null;
     } catch (error) {
       console.error('Error obteniendo oferta:', error);
       return null;
+    }
+  }
+
+  /**
+   * Se suscribe en tiempo real a las notificaciones de un usuario.
+   * @param userId El ID del usuario.
+   * @param callback La función que se ejecutará con la lista de notificaciones.
+   * @returns Una función para cancelar la suscripción.
+   */
+  listenToUserNotifications(userId: string, callback: (notifications: UserNotification[]) => void): () => void {
+    if (!db) {
+      console.warn('[FIREBASE] DB not initialized - listenToUserNotifications');
+      return () => {}; // Devuelve una función vacía si no hay DB
+    }
+    const q = query(collection(db, `users/${userId}/notifications`), orderBy('createdAt', 'desc'), limit(20));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const notifications = snapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            ...data,
+            createdAt: (data.createdAt as Timestamp).toDate(),
+          } as UserNotification;
+        });
+        callback(notifications);
+      },
+      (error) => {
+        console.error('Error en el listener de notificaciones:', error);
+      }
+    );
+
+    return unsubscribe; // Devuelve la función para desuscribirse
+  }
+
+  /**
+   * Marca una notificación específica como leída.
+   * @param userId El ID del usuario.
+   * @param notificationId El ID de la notificación.
+   */
+  async markNotificationAsRead(userId: string, notificationId: string): Promise<void> {
+    try {
+      if (!db) throw new Error('[FIREBASE] DB not initialized');
+      const notificationRef = doc(db, `users/${userId}/notifications`, notificationId);
+      await updateDoc(notificationRef, { read: true });
+    } catch (error) {
+      console.error('Error marcando notificación como leída:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Marca todas las notificaciones no leídas de un usuario como leídas.
+   * @param userId El ID del usuario.
+   */
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    try {
+      if (!db) throw new Error('[FIREBASE] DB not initialized');
+      const notificationsQuery = query(
+        collection(db, `users/${userId}/notifications`),
+        where('read', '==', false)
+      );
+      const snapshot = await getDocs(notificationsQuery);
+
+      if (snapshot.empty) {
+        return;
+      }
+
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((doc) => {
+        batch.update(doc.ref, { read: true });
+      });
+      await batch.commit();
+    } catch (error) {
+      console.error('Error marcando todas las notificaciones como leídas:', error);
+      throw error;
     }
   }
 
@@ -203,56 +304,6 @@ class JobService {
       return jobs;
     } catch (error) {
       console.error('Error buscando ofertas:', error);
-      return [];
-    }
-  }
-
-  /**
-   * Registra log de email enviado
-   */
-  async logEmailNotification(
-    userId: string,
-    jobIds: string[],
-    status: 'sent' | 'failed',
-    messageId?: string
-  ): Promise<void> {
-    try {
-      if (!db) {
-        console.warn('[FIREBASE] DB not initialized - logEmailNotification');
-        return;
-      }
-      await addDoc(collection(db, collections.EMAIL_LOGS), {
-        userId,
-        jobIds,
-        status,
-        messageId,
-        sentAt: Timestamp.now(),
-      });
-    } catch (error) {
-      console.error('Error registrando envío de email:', error);
-    }
-  }
-
-  /**
-   * Obtiene historial de emails enviados
-   */
-  async getEmailHistory(userId: string, limit_count: number = 10): Promise<EmailHistoryLog[]> {
-    try {
-      if (!db) {
-        console.warn('[FIREBASE] DB not initialized - getEmailHistory');
-        return [];
-      }
-      const q = query(
-        collection(db, collections.EMAIL_LOGS),
-        where('userId', '==', userId),
-        orderBy('sentAt', 'desc'),
-        limit(limit_count)
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as EmailHistoryLog));
-    } catch (error) {
-      console.error('Error obteniendo historial de emails:', error);
       return [];
     }
   }

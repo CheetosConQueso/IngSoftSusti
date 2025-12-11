@@ -19,13 +19,27 @@ import { useAuth } from '@/auth/AuthContext'; // Para obtener el usuario actual
 import { userService } from '@/services/userService'; // Para interactuar con la BD
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import type { UserProfile } from '@/types';
+import type {
+  UserProfile,
+  JobSearchPreferences,
+  NotificationPreferences,
+} from '@/types';
 
 interface ProfileScreenProps {
   onLogout?: () => void;
   onboardingMode?: boolean;
   onProfileComplete?: () => void;
 }
+
+// Define estados por defecto para las preferencias en caso de que un usuario aún no las tenga.
+const defaultJobPrefs: JobSearchPreferences = { keywords: [], locations: [], minSalary: 0 };
+const defaultNotifPrefs: NotificationPreferences = {
+  inApp: true,
+  email: true,
+  frequency: 'daily',
+  format: 'summary',
+  maxJobs: 5,
+};
 
 const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onLogout,
@@ -36,51 +50,42 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [isEditing, setIsEditing] = useState(onboardingMode);
   const [activeTab, setActiveTab] = useState<'personal' | 'skills'>('personal');
 
-  const [profile, setProfile] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    location: '',
-    age: '',
-    bio: '',
-    profileImage: 'https://api.dicebear.com/7.x/avataaars/svg?seed=usuario',
-  });
+  const [profile, setProfile] = useState<Partial<UserProfile>>({});
+  const [skills, setSkills] = useState<{ id: number; name: string; level: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
       if (user?.uid) {
-        const profileData = await userService.getUserProfile(user.uid);
-        if (profileData) {
+        const userProfile = await userService.getUserProfile(user.uid);
+        if (userProfile) {
           setProfile({
-            firstName: profileData.firstName || '',
-            lastName: profileData.lastName || '',
-            email: user.email || profileData.email || '', // El email de auth es la fuente de verdad
-            phone: profileData.phone || '',
-            location: profileData.location || '',
-            age: profileData.age ? String(profileData.age) : '',
-            bio: profileData.headline || '',
-            profileImage: `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-              profileData.firstName || 'user'
-            }`,
+            ...userProfile,
+            // Asegura que los objetos de preferencias existan para evitar errores en el formulario.
+            jobPreferences: userProfile.jobPreferences || defaultJobPrefs,
+            notificationPreferences: userProfile.notificationPreferences || defaultNotifPrefs,
           });
-        } else if (user.email) {
-          // Fallback si no hay perfil en DB pero sí usuario autenticado
-          setProfile((prev) => ({ ...prev, email: user.email! }));
+          // Carga las habilidades desde el perfil del usuario.
+          // Se añade un ID temporal para que React pueda manejar la lista.
+          const loadedSkills = (userProfile.skills || []).map((skillName, index) => ({
+            id: index,
+            name: skillName,
+            level: 'Intermedio', // El nivel no se guarda, se puede mejorar en el futuro.
+          }));
+          setSkills(loadedSkills);
+        } else if (user?.email) {
+          // Fallback para un nuevo usuario que aún no tiene perfil en la DB
+          setProfile({
+            email: user.email,
+            jobPreferences: defaultJobPrefs,
+            notificationPreferences: defaultNotifPrefs,
+          });
         }
       }
     };
     void fetchProfile();
   }, [user]);
-
-  const [skills, setSkills] = useState([
-    { id: 1, name: 'React', level: 'Avanzado' },
-    { id: 2, name: 'TypeScript', level: 'Avanzado' },
-    { id: 3, name: 'Node.js', level: 'Intermedio' },
-    { id: 4, name: 'PostgreSQL', level: 'Intermedio' },
-  ]);
 
   const [newSkill, setNewSkill] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState('Intermedio');
@@ -105,7 +110,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
   };
 
   const handleSaveProfile = async () => {
-    if (!user?.uid) {
+    if (!user?.uid || !profile) {
       setMessage('Error: No se ha podido identificar al usuario.');
       setSaving(false);
       return;
@@ -116,10 +121,10 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     if (
       onboardingMode &&
       (!profile.firstName ||
-        !profile.lastName ||
         !profile.phone ||
         !profile.location ||
-        !profile.age)
+        !profile.age
+      )
     ) {
       setMessage('Por favor, completa todos los campos obligatorios para continuar.');
       setSaving(false);
@@ -128,16 +133,20 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
     try {
       const profileData: Partial<UserProfile> = {
-        name: `${profile.firstName} ${profile.lastName}`.trim(),
+        name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
         firstName: profile.firstName,
         lastName: profile.lastName,
         phone: profile.phone,
         location: profile.location,
         age: Number(profile.age) || undefined,
-        headline: profile.bio,
+        headline: profile.headline,
         skills: skills.map((s) => s.name),
       };
+
+      // Llama a un único método para una escritura eficiente en la base de datos,
+      // consolidando todas las actualizaciones del perfil en una sola operación.
       await userService.saveUserProfile(user.uid, profileData);
+
       setMessage('Perfil guardado correctamente');
       if (onboardingMode && onProfileComplete) {
         onProfileComplete();
@@ -160,7 +169,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
           <Input
             type="text"
-            value={profile.firstName}
+            value={profile.firstName || ''}
             onChange={(e) => setProfile({ ...profile, firstName: e.target.value })}
             required
           />
@@ -169,7 +178,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">Apellido</label>
           <Input
             type="text"
-            value={profile.lastName}
+            value={profile.lastName || ''}
             onChange={(e) => setProfile({ ...profile, lastName: e.target.value })}
             required
           />
@@ -181,13 +190,13 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Email (no se puede cambiar)
           </label>
-          <Input type="email" value={profile.email} readOnly />
+          <Input type="email" value={profile.email || ''} readOnly />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
           <Input
             type="tel"
-            value={profile.phone}
+            value={profile.phone || ''}
             onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
             required
           />
@@ -199,7 +208,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">País de Residencia</label>
           <Input
             type="text"
-            value={profile.location}
+            value={profile.location || ''}
             onChange={(e) => setProfile({ ...profile, location: e.target.value })}
             required
           />
@@ -208,8 +217,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">Edad</label>
           <Input
             type="number"
-            value={profile.age}
-            onChange={(e) => setProfile({ ...profile, age: e.target.value })}
+            value={profile.age || ''}
+            onChange={(e) => setProfile({ ...profile, age: String(e.target.value) })}
             required
           />
         </div>
@@ -221,8 +230,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
             Descripción Personal
           </label>
           <textarea
-            value={profile.bio}
-            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+            value={profile.headline || ''}
+            onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
             rows={3}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -281,7 +290,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <div className="flex items-start gap-4">
             <div className="relative">
               <img
-                src={profile.profileImage}
+                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.firstName || 'user'}`}
                 alt="Foto de perfil"
                 className="w-16 h-16 rounded-full border-4 border-white shadow-lg"
               />
@@ -293,9 +302,9 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
             <div>
               <h1 className="text-3xl font-bold">
-                {`${profile.firstName} ${profile.lastName}`.trim()}
+                {`${profile.firstName || ''} ${profile.lastName || ''}`.trim() || 'Usuario'}
               </h1>
-              <p className="opacity-90">{profile.bio}</p>
+              <p className="opacity-90">{profile.headline}</p>
             </div>
           </div>
           <button
@@ -310,9 +319,9 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* Información Rápida */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <InfoCard icon={<Mail size={20} />} label="Email" value={profile.email} />
-        <InfoCard icon={<Phone size={20} />} label="Teléfono" value={profile.phone} />
-        <InfoCard icon={<MapPin size={20} />} label="Ubicación" value={profile.location} />
+        <InfoCard icon={<Mail size={20} />} label="Email" value={profile.email || '-'} />
+        <InfoCard icon={<Phone size={20} />} label="Teléfono" value={profile.phone || '-'} />
+        <InfoCard icon={<MapPin size={20} />} label="Ubicación" value={profile.location || '-'} />
       </div>
 
       {/* Tabs */}
@@ -359,28 +368,28 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <div>
                 <p className="text-sm text-gray-600">Nombre Completo</p>
                 <p className="text-lg font-medium text-gray-900">
-                  {`${profile.firstName} ${profile.lastName}`.trim()}
+                  {`${profile.firstName || ''} ${profile.lastName || ''}`.trim()}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Email</p>
-                <p className="text-lg font-medium text-gray-900">{profile.email}</p>
+                <p className="text-lg font-medium text-gray-900">{profile.email || '-'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Teléfono</p>
-                <p className="text-lg font-medium text-gray-900">{profile.phone}</p>
+                <p className="text-lg font-medium text-gray-900">{profile.phone || '-'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">País de Residencia</p>
-                <p className="text-lg font-medium text-gray-900">{profile.location}</p>
+                <p className="text-lg font-medium text-gray-900">{profile.location || '-'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Edad</p>
-                <p className="text-lg font-medium text-gray-900">{profile.age}</p>
+                <p className="text-lg font-medium text-gray-900">{profile.age || '-'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Descripción</p>
-                <p className="text-gray-900">{profile.bio}</p>
+                <p className="text-gray-900">{profile.headline || '-'}</p>
               </div>
             </div>
           )}

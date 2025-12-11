@@ -5,7 +5,7 @@
 
 import { collection, setDoc, doc, getDoc, getDocs, updateDoc, Timestamp } from 'firebase/firestore';
 import { db, collections } from '@/firebase/firebase';
-import { Role, UserProfile, UserPreferences, UserForAdmin } from '@/types';
+import { Role, UserProfile, JobSearchPreferences, UserForAdmin } from '@/types';
 
 /**
  * Servicio para interactuar con la colección de usuarios en Firestore.
@@ -109,35 +109,9 @@ class UserService {
   }
 
   /**
-   * Guarda preferencias de búsqueda del usuario
+   * Obtiene preferencias del usuario (obsoleto, usar getUserProfile)
    */
-  async saveUserPreferences(
-    userId: string,
-    preferences: Omit<UserPreferences, 'userId' | 'updatedAt'>
-  ): Promise<void> {
-    try {
-      if (!db) throw new Error('[FIREBASE] DB not initialized');
-      const userDocRef = doc(db, collections.USERS, userId);
-      await setDoc(
-        userDocRef,
-        {
-          preferences: {
-            ...preferences,
-            updatedAt: Timestamp.now(),
-          },
-        },
-        { merge: true }
-      );
-    } catch (error) {
-      console.error('Error guardando preferencias:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Obtiene preferencias del usuario
-   */
-  async getUserPreferences(userId: string): Promise<UserPreferences | null> {
+  async getUserPreferences(userId: string): Promise<JobSearchPreferences | null> {
     try {
       if (!db) {
         console.warn('[FIREBASE] DB not initialized - getUserPreferences');
@@ -150,9 +124,9 @@ class UserService {
 
       const data = snapshot.data();
       return {
-        userId,
-        ...data.preferences,
-      } as UserPreferences;
+        // Este método ahora es menos útil, es mejor obtener el perfil completo.
+        ...data.jobPreferences,
+      } as JobSearchPreferences;
     } catch (error) {
       console.error('Error obteniendo preferencias:', error);
       return null;

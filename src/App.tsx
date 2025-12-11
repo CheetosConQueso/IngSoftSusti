@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Screen, UserSession } from '@/types'; // Import Screen type from types.ts
+import { Screen } from '@/types'; // Import Screen type from types.ts
 import { useFirebaseAuth } from '@/firebase/firebase';
 import { JobProvider } from '@/context/JobContext';
 
@@ -12,15 +12,10 @@ import ScreenContent from '@/components/layout/ScreenContent';
 
 import LoginScreen from './screens/auth/LoginScreen';
 
-interface UseAuthReturn {
-  currentUserSession: UserSession | null;
-  authLoading: boolean;
-  userLogout: () => void;
-}
-
 const App: React.FC = () => {
   // El hook de autenticación ahora maneja el login/registro internamente.
-  const { currentUserSession, authLoading, userLogout } = useFirebaseAuth() as UseAuthReturn;
+  // Se elimina la aserción de tipo `as UseAuthReturn` porque ya no es necesaria.
+  const { currentUserSession, authLoading, userLogout } = useFirebaseAuth();
   
   // El 'userRole' es derivado directamente de 'currentUserSession'
   // const [userRole, setUserRole] = useState<Role>(null); // <- Eliminado
@@ -35,12 +30,9 @@ const App: React.FC = () => {
         // La pantalla se ajusta en base al rol de la sesión
         const role = currentUserSession.role;
         setCurrentScreen(role === 'admin' ? 'admin_dash' : 'user_home');
-      } else {
-        // Si no hay sesión, vuelve a la pantalla inicial
-        setCurrentScreen('user_home');
       }
     }
-  }, [currentUserSession, authLoading]);
+  }, [currentUserSession, authLoading]); // Este efecto establece la pantalla inicial correcta una vez que se carga la sesión.
 
   const handleLogout = () => userLogout();
 

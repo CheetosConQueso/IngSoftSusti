@@ -4,13 +4,13 @@ import {
   onAuthStateChanged,
   signOut,
   User,
-  signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
 import { useState, useEffect } from 'react';
-import { Role, UserSession } from '@/types';
+import { UserSession } from '@/types';
+import { userService } from '@/services/userService'; // Importado para leer el perfil de usuario desde Firestore.
 
 // --- Tipos de Datos Compartidos ---
 
@@ -33,15 +33,15 @@ export interface JobListing {
   _searchKeywords?: string[];
 }
 
-// TODO: Pega aquí tus credenciales de Firebase.
-// Estas claves son públicas y seguras de exponer en el frontend.
+// Las credenciales de Firebase ahora se cargan desde variables de entorno
+// para mayor seguridad, usando el prefijo VITE_ como requiere Vite.
 const firebaseConfig = {
-  apiKey: 'AIzaSyBTFeZb2YghE21teJcC475Tm9a0ybfF2Xg',
-  authDomain: 'chapatuchamba-cdd3a.firebaseapp.com',
-  projectId: 'chapatuchamba-cdd3a',
-  storageBucket: 'chapatuchamba-cdd3a.appspot.com',
-  messagingSenderId: '640735978088',
-  appId: '1:640735978088:web:ae416ed336a03e41a5d1dd',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
 // Inicializa Firebase solo si no ha sido inicializado antes.
@@ -64,26 +64,28 @@ export const useFirebaseAuth = () => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
       if (user) {
-        try {
-          // Forzamos la actualización del token para obtener los claims más recientes.
-          const tokenResult = await user.getIdTokenResult(true);
-          // Los custom claims (como el rol) se encuentran en el objeto `claims`.
-          const role = (tokenResult.claims.role as Role) || 'student'; // Por defecto, rol de estudiante.
-
-          console.log(`[AUTH] Sesión hidratada: el rol es ${role}`);
+        // Al detectar un usuario autenticado, buscamos su perfil en Firestore
+        // para obtener su rol y otros datos. Esto unifica la lógica de sesión
+        // con la lógica de registro en `LoginScreen.tsx`.
+        const userProfile = await userService.getUserProfile(user.uid);
+        
+        if (userProfile) {
+          console.log(`[AUTH] Sesión hidratada para ${userProfile.email}, rol: ${userProfile.role}`);
           setCurrentUserSession({
             uid: user.uid,
             email: user.email || '',
-            role: role,
+            name: userProfile.name,
+            role: userProfile.role || 'user', // Aseguramos un rol por defecto si no está en el perfil.
           });
-        } catch (error) {
-          console.error('[AUTH] Error al obtener custom claims:', error);
-          // Si fallan los claims, se establece una sesión básica.
-          setCurrentUserSession({
-            uid: user.uid,
-            email: user.email || '',
-            role: 'student',
-          });
+        } else {
+          // Este caso ocurre si un usuario está en Firebase Auth pero no tiene un
+          // documento de perfil en Firestore (p. ej., si la creación del perfil falló).
+          // Para evitar un estado inconsistente, cerramos su sesión.
+          console.error(
+            `[AUTH] Error: Usuario autenticado con UID ${user.uid} pero sin perfil en Firestore. Cerrando sesión.`
+          );
+          signOut(auth);
+          setCurrentUserSession(null);
         }
       } else {
         console.log('[AUTH] No se detectó ningún usuario.');
@@ -96,24 +98,11 @@ export const useFirebaseAuth = () => {
     return () => unsubscribe();
   }, []);
 
-  // Esta función de login está diseñada para funcionar con los botones de roles de tu LoginScreen.
-  // Utiliza cuentas de prueba predefinidas. ¡Reemplaza estas credenciales con las de tus usuarios de prueba!
-  const userLogin = async (role: Role) => {
-    const credentials = {
-      student: { email: 'student@test.com', password: 'password123' },
-      recruiter: { email: 'recruiter@test.com', password: 'password123' },
-      admin: { email: 'admin@test.com', password: 'password123' },
-    };
-
-    if (!role || !credentials[role])
-      throw new Error('Rol de usuario no válido para el inicio de sesión.');
-
-    await signInWithEmailAndPassword(auth, credentials[role].email, credentials[role].password);
-  };
-
   const userLogout = () => signOut(auth);
 
-  return { currentUserSession, authLoading, userLogin, userLogout };
+  // La función `userLogin` fue eliminada porque usaba datos simulados y es obsoleta.
+  // El inicio de sesión real ahora se gestiona directamente en `LoginScreen.tsx`.
+  return { currentUserSession, authLoading, userLogout };
 };
 
 /**
@@ -122,7 +111,6 @@ export const useFirebaseAuth = () => {
 export const collections = {
   JOBS: 'jobs',
   USERS: 'users',
-  EMAIL_LOGS: 'email_logs',
 };
 
 /**

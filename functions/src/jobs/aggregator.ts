@@ -8,7 +8,7 @@ import { defineSecret } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
 import { createHash } from 'crypto';
 import { db } from '../core/firebase';
-import { JobListing } from '../utils/types';
+import { JobListing } from '../types';
 
 const JSEARCH_API_KEY = defineSecret('JSEARCH_API_KEY');
 const DAILY_MIDNIGHT_SCHEDULE = '0 0 * * *';
@@ -71,10 +71,10 @@ function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
 
   const jobId = createHash('md5').update(rawJob.job_apply_link).digest('hex');
 
-  const jobData: Partial<JobListing> = {
+  const jobData: Omit<JobListing, '_searchKeywords'> = {
     id: jobId,
     sourceId: rawJob.job_id,
-    title: rawJob.job_title,
+    title: rawJob.job_title, // Ya validado que no es nulo
     company: rawJob.employer_name || 'Empresa Desconocida',
     location: rawJob.job_city || rawJob.job_country || 'Ubicación no especificada',
     description: rawJob.job_description || '',
@@ -89,13 +89,14 @@ function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
       ? rawJob.job_employment_type.toUpperCase()
       : 'NO_SPECIFIED',
     status: 'active',
+    salary: undefined, // Inicializar como undefined
   };
 
   const minSalary = rawJob.job_min_salary;
   const maxSalary = rawJob.job_max_salary;
   const currency = rawJob.job_salary_currency;
 
-  if (currency && (minSalary != null || maxSalary != null)) {
+  if (currency && (minSalary !== null || maxSalary !== null)) {
     jobData.salary = {
       min: minSalary ?? undefined,
       max: maxSalary ?? undefined,
@@ -103,15 +104,17 @@ function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
     };
   }
 
-  jobData._searchKeywords = generateSearchKeywords({
+  const finalJobData: JobListing = {
+    ...jobData,
+    _searchKeywords: generateSearchKeywords({
     title: jobData.title,
     companyDisplayName: jobData.company,
     description: jobData.description,
     skills: jobData.skills,
     location: jobData.location,
-  });
+  })};
 
-  return jobData as JobListing;
+  return finalJobData;
 }
 
 async function fetchFromJSearch(): Promise<JobListing[]> {

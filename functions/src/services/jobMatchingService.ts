@@ -3,7 +3,8 @@
  * Calcula puntajes de relevancia basados en múltiples factores
  */
 
-import { CleanJob, MatchedJob, UserPreferencesDoc } from '../utils/types';
+import { CleanJob, MatchedJob, UserPreferencesDoc } from '../types';
+import * as admin from 'firebase-admin';
 
 export class JobMatchingService {
   /**
@@ -27,7 +28,7 @@ export class JobMatchingService {
     }
 
     // 2. Coincidencia de tipo de empleo (15 puntos)
-    if (job.employmentType && preferences.jobTypes.includes(job.employmentType)) {
+    if (job.employmentType && preferences.jobTypes?.includes(job.employmentType)) {
       score += 15;
       reasons.push(`Tipo de empleo ${job.employmentType} coincide`);
     }
@@ -40,21 +41,21 @@ export class JobMatchingService {
     }
 
     // 4. Coincidencia de habilidades (20 puntos)
-    const skillMatches = this.matchSkills(job.skills || [], preferences.skills);
+    const skillMatches = this.matchSkills(job.skills || [], preferences.skills || []);
     if (skillMatches > 0) {
       score += Math.min(20, skillMatches * 3);
       reasons.push(`${skillMatches} habilidad(s) requerida(s) coinciden`);
     }
 
     // 5. Rango de salario (20 puntos)
-    if (job.salaryMin) {
+    if (job.salary?.min) {
       if (
-        job.salaryMin >= preferences.minSalary &&
-        (!preferences.maxSalary || job.salaryMax! <= preferences.maxSalary)
+        job.salary.min >= preferences.minSalary &&
+        (!preferences.maxSalary || (job.salary.max && job.salary.max <= preferences.maxSalary))
       ) {
         score += 20;
         reasons.push('Salario dentro del rango preferido');
-      } else if (job.salaryMin >= preferences.minSalary) {
+      } else if (job.salary.min >= preferences.minSalary) {
         score += 10;
         reasons.push('Salario superior al mínimo preferido');
       }
@@ -70,7 +71,9 @@ export class JobMatchingService {
 
     // 7. Recencia del empleo (bonus si fue publicado recientemente)
     if (job.postedDate) {
-      const daysOld = Math.floor((Date.now() - job.postedDate.getTime()) / (1000 * 60 * 60 * 24));
+      const postedDateTime =
+        job.postedDate instanceof admin.firestore.Timestamp ? job.postedDate.toDate() : job.postedDate;
+      const daysOld = Math.floor((Date.now() - postedDateTime.getTime()) / (1000 * 60 * 60 * 24));
       if (daysOld <= 7) {
         score += 5;
         reasons.push('Oferta publicada recientemente');
@@ -97,7 +100,7 @@ export class JobMatchingService {
       userId,
       matchScore,
       matchReasons,
-      createdAt: new Date(),
+      createdAt: admin.firestore.Timestamp.now(),
     };
   }
 

@@ -20,34 +20,25 @@ const LoginScreen: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Función para traducir códigos de error de Firebase a mensajes amigables
-  const getAuthErrorMessage = (errorCode: string) => {
-    switch (errorCode) {
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return 'El correo electrónico o la contraseña son incorrectos.';
-      case 'auth/invalid-email':
-        return 'El formato del correo electrónico no es válido.';
-      case 'auth/too-many-requests':
-        return 'El acceso a esta cuenta ha sido deshabilitado temporalmente debido a demasiados intentos fallidos.';
-      case 'auth/network-request-failed':
-        return 'Error de red. Por favor, comprueba tu conexión a internet.';
-      default:
-        return 'Ocurrió un error inesperado al intentar iniciar sesión.';
-    }
+  // Mapa para traducir códigos de error de Firebase a mensajes amigables.
+  const FIREBASE_ERROR_MESSAGES: Record<string, string> = {
+    'auth/invalid-credential': 'El correo electrónico o la contraseña son incorrectos.',
+    'auth/wrong-password': 'El correo electrónico o la contraseña son incorrectos.',
+    'auth/user-not-found': 'El correo electrónico o la contraseña son incorrectos.',
+    'auth/invalid-email': 'El formato del correo electrónico no es válido.',
+    'auth/too-many-requests': 'El acceso a esta cuenta ha sido deshabilitado temporalmente debido a demasiados intentos fallidos.',
+    'auth/network-request-failed': 'Error de red. Por favor, comprueba tu conexión a internet.',
+    'auth/email-already-in-use': 'Este correo electrónico ya está registrado. Intenta iniciar sesión.',
+    'auth/weak-password': 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.',
   };
 
-  const getRegisterErrorMessage = (errorCode: string) => {
-    switch (errorCode) {
-      case 'auth/email-already-in-use':
-        return 'Este correo electrónico ya está registrado. Intenta iniciar sesión.';
-      case 'auth/weak-password':
-        return 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
-      default:
-        return 'Ocurrió un error inesperado al registrarse.';
-    }
+  const getFirebaseErrorMessage = (errorCode: string, isLogin: boolean) => {
+    const defaultMessage = isLogin
+      ? 'Ocurrió un error inesperado al intentar iniciar sesión.'
+      : 'Ocurrió un error inesperado al registrarse.';
+    return FIREBASE_ERROR_MESSAGES[errorCode] || defaultMessage;
   };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -55,52 +46,50 @@ const LoginScreen: React.FC = () => {
 
     const auth = getAuth();
 
-    if (isLoginView) {
-      try {
+    try {
+      if (isLoginView) {
         await signInWithEmailAndPassword(auth, email, password);
         // El componente App se encargará de redirigir al detectar la sesión.
-      } catch (err) {
-        if (err && typeof err === 'object' && 'code' in err) {
-          setError(getAuthErrorMessage(err.code as string));
-        } else if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError('Error al iniciar sesión. Revisa tus credenciales.');
+      } else {
+        // Lógica de registro
+        if (password !== confirmPassword) {
+          throw new Error('Las contraseñas no coinciden.');
         }
-      }
-    } else {
-      if (password !== confirmPassword) {
-        setError('Las contraseñas no coinciden.');
-        setLoading(false);
-        return;
-      }
-      if (!name.trim()) {
-        setError('El nombre es obligatorio.');
-        setLoading(false);
-        return;
-      }
-      try {
+        if (!name.trim()) {
+          throw new Error('El nombre es obligatorio.');
+        }
+
         // 1. Registrar el usuario en Firebase Authentication.
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
 
         // 2. Si el usuario se crea correctamente, guardar sus datos iniciales en Firestore.
         if (userCredential.user) {
-          await userService.createUser(userCredential.user.uid, email, {
+          // Nota: Si TypeScript sigue mostrando un error en la línea de 'preferences',
+          // es probable que se deba a una caché de tipos desactualizada en tu entorno de desarrollo.
+          // Las definiciones en `user.ts` y `auth.ts` son correctas. Reiniciar el servidor de TS
+          // o el editor de código suele solucionar este problema.
+          await userService.createUser(userCredential.user.uid, email, { // Corregido: Se eliminó `preferences` de la creación inicial del usuario.
             name: name,
             role: 'user', // Añadido: Asignar el rol 'user' por defecto al crear la cuenta.
-          });
+          }); // Las preferencias y otros detalles del perfil se deben gestionar en otra parte de la aplicación, no en el registro.
         }
         // 3. El componente App.tsx detectará la nueva sesión y redirigirá
         //    automáticamente a la pantalla principal.
-      } catch (err) {
-        if (err && typeof err === 'object' && 'code' in err) {
-          setError(getRegisterErrorMessage(err.code as string));
-        } else {
-          setError('Error al registrarse. Inténtalo de nuevo.');
-        }
       }
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err) {
+        setError(getFirebaseErrorMessage(err.code as string, isLoginView));
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        const defaultMessage = isLoginView
+          ? 'Error al iniciar sesión. Revisa tus credenciales.'
+          : 'Error al registrarse. Inténtalo de nuevo.';
+        setError(defaultMessage);
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const toggleView = () => {

@@ -4,7 +4,8 @@
  */
 
 import { JobServiceClient, protos } from '@google-cloud/talent';
-import { RawJob } from '../utils/types';
+import { RawJob } from '../types';
+import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
 
 // Definir tipos para mayor claridad
@@ -132,8 +133,8 @@ export class TalentSolutionService {
         ? new Date(Number(job.postingExpireTime.seconds) * 1000)
         : undefined,
       rawData: rawData as Record<string, unknown>,
-      fetchedAt: new Date(),
-      createdAt: new Date(),
+      fetchedAt: admin.firestore.Timestamp.now(),
+      createdAt: admin.firestore.Timestamp.now(),
     };
   }
 

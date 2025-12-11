@@ -41,7 +41,7 @@ export interface SavedJob {
   jobId: string;
   userId: string;
   job: JobListing;
-  savedAt: Timestamp;
+  savedAt: Date;
   notes?: string;
 }
 

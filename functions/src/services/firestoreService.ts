@@ -8,9 +8,8 @@ import {
   CleanJob,
   MatchedJob,
   UserPreferencesDoc,
-  EmailNotificationLog,
   SyncStatus,
-} from '../utils/types';
+} from '../types';
 import * as functions from 'firebase-functions';
 import { db } from '../core/firebase';
 
@@ -24,10 +23,10 @@ export async function saveRawJobs(jobs: RawJob[]): Promise<string[]> {
     for (const job of jobs) {
       const docRef = await db.collection('jobs_raw').add({
         ...job,
-        fetchedAt: admin.firestore.Timestamp.fromDate(job.fetchedAt),
-        createdAt: admin.firestore.Timestamp.fromDate(job.createdAt),
-        postedDate: job.postedDate ? admin.firestore.Timestamp.fromDate(job.postedDate) : null,
-        expiryDate: job.expiryDate ? admin.firestore.Timestamp.fromDate(job.expiryDate) : null,
+        fetchedAt: job.fetchedAt instanceof Date ? admin.firestore.Timestamp.fromDate(job.fetchedAt) : job.fetchedAt,
+        createdAt: job.createdAt ? (job.createdAt instanceof Date ? admin.firestore.Timestamp.fromDate(job.createdAt) : job.createdAt) : null,
+        postedDate: job.postedDate ? (job.postedDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.postedDate) : job.postedDate) : null,
+        expiryDate: job.expiryDate ? (job.expiryDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.expiryDate) : job.expiryDate) : null,
       });
       ids.push(docRef.id);
     }
@@ -50,13 +49,21 @@ export async function saveCleanJobs(jobs: CleanJob[]): Promise<string[]> {
     for (const job of jobs) {
       const docRef = await db.collection('jobs_clean').add({
         ...job,
-        fetchedAt: admin.firestore.Timestamp.fromDate(job.fetchedAt),
-        createdAt: admin.firestore.Timestamp.fromDate(job.createdAt),
-        validatedAt: admin.firestore.Timestamp.fromDate(job.validatedAt),
-        postedDate: job.postedDate ? admin.firestore.Timestamp.fromDate(job.postedDate) : null,
-        expiryDate: job.expiryDate ? admin.firestore.Timestamp.fromDate(job.expiryDate) : null,
-        websiteCheckDate: job.websiteCheckDate
-          ? admin.firestore.Timestamp.fromDate(job.websiteCheckDate)
+        fetchedAt: job.fetchedAt
+          ? job.fetchedAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(job.fetchedAt)
+            : job.fetchedAt
+          : null,
+        createdAt: job.createdAt
+          ? job.createdAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(job.createdAt)
+            : job.createdAt
+          : null,
+        validatedAt:
+          job.validatedAt instanceof Date ? admin.firestore.Timestamp.fromDate(job.validatedAt) : job.validatedAt,
+        postedDate: job.postedDate ? (job.postedDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.postedDate) : job.postedDate) : null,
+        expiryDate: job.expiryDate ? (job.expiryDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.expiryDate) : job.expiryDate) : null,
+        websiteCheckDate: job.websiteCheckDate ? (job.websiteCheckDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.websiteCheckDate) : job.websiteCheckDate)
           : null,
       });
       ids.push(docRef.id);
@@ -81,13 +88,21 @@ export async function saveMatchedJobs(userId: string, jobs: MatchedJob[]): Promi
       const docRef = await db.collection('jobs_matched').add({
         ...job,
         userId,
-        fetchedAt: admin.firestore.Timestamp.fromDate(job.fetchedAt),
-        createdAt: admin.firestore.Timestamp.fromDate(job.createdAt),
-        validatedAt: admin.firestore.Timestamp.fromDate(job.validatedAt),
-        postedDate: job.postedDate ? admin.firestore.Timestamp.fromDate(job.postedDate) : null,
-        expiryDate: job.expiryDate ? admin.firestore.Timestamp.fromDate(job.expiryDate) : null,
-        websiteCheckDate: job.websiteCheckDate
-          ? admin.firestore.Timestamp.fromDate(job.websiteCheckDate)
+        fetchedAt: job.fetchedAt
+          ? job.fetchedAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(job.fetchedAt)
+            : job.fetchedAt
+          : null,
+        createdAt: job.createdAt
+          ? job.createdAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(job.createdAt)
+            : job.createdAt
+          : null,
+        validatedAt:
+          job.validatedAt instanceof Date ? admin.firestore.Timestamp.fromDate(job.validatedAt) : job.validatedAt,
+        postedDate: job.postedDate ? (job.postedDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.postedDate) : job.postedDate) : null,
+        expiryDate: job.expiryDate ? (job.expiryDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.expiryDate) : job.expiryDate) : null,
+        websiteCheckDate: job.websiteCheckDate ? (job.websiteCheckDate instanceof Date ? admin.firestore.Timestamp.fromDate(job.websiteCheckDate) : job.websiteCheckDate)
           : null,
       });
       ids.push(docRef.id);
@@ -167,8 +182,16 @@ export async function saveUserPreferences(preferences: UserPreferencesDoc): Prom
       .doc(preferences.userId)
       .set({
         ...preferences,
-        updatedAt: admin.firestore.Timestamp.fromDate(preferences.updatedAt),
-        createdAt: admin.firestore.Timestamp.fromDate(preferences.createdAt),
+        updatedAt: preferences.updatedAt
+          ? preferences.updatedAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(preferences.updatedAt)
+            : preferences.updatedAt
+          : null,
+        createdAt: preferences.createdAt
+          ? preferences.createdAt instanceof Date
+            ? admin.firestore.Timestamp.fromDate(preferences.createdAt)
+            : preferences.createdAt
+          : null,
       });
 
     functions.logger.info(`[FIRESTORE] Saved preferences for user ${preferences.userId}`);
@@ -198,24 +221,6 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
   } catch (error) {
     functions.logger.error(`[FIRESTORE] Error getting preferences for user ${userId}:`, error);
     return null;
-  }
-}
-
-/**
- * Guarda un registro de notificación enviada
- */
-export async function saveEmailNotificationLog(log: EmailNotificationLog): Promise<string> {
-  try {
-    const docRef = await db.collection('notification_logs').add({
-      ...log,
-      sentAt: admin.firestore.Timestamp.fromDate(log.sentAt),
-    });
-
-    functions.logger.info(`[FIRESTORE] Saved notification log for user ${log.userId}`);
-    return docRef.id;
-  } catch (error) {
-    functions.logger.error('[FIRESTORE] Error saving notification log:', error);
-    throw error;
   }
 }
 
@@ -252,8 +257,13 @@ export async function updateSyncStatus(status: SyncStatus): Promise<void> {
       .doc(status.id)
       .set({
         ...status,
-        lastSyncTime: admin.firestore.Timestamp.fromDate(status.lastSyncTime),
-        nextSyncTime: admin.firestore.Timestamp.fromDate(status.nextSyncTime),
+        lastSyncTime:
+          status.lastSyncTime instanceof Date ? admin.firestore.Timestamp.fromDate(status.lastSyncTime) : status.lastSyncTime,
+        nextSyncTime: status.nextSyncTime
+          ? status.nextSyncTime instanceof Date
+            ? admin.firestore.Timestamp.fromDate(status.nextSyncTime)
+            : status.nextSyncTime
+          : null,
       });
 
     functions.logger.info(`[FIRESTORE] Updated sync status for source ${status.sourceName}`);

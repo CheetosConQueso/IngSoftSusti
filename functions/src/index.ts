@@ -11,7 +11,12 @@ import { scheduledJobAggregator } from './jobs/aggregator';
 import { scheduledJobValidator, handleJobValidationRequest } from './jobs/validator';
 
 // User-related scheduled functions
-import { recommendationEngine } from './users/recommender';
+import {
+  generateJobRecommendations,
+  inAppNotificationTrigger,
+  emailReportScheduler,
+  forceRecommendationProcessingForUser,
+} from './users/recommender';
 
 // Export todas las funciones para que Firebase las pueda desplegar
 export {
@@ -19,5 +24,8 @@ export {
   scheduledJobAggregator,
   scheduledJobValidator,
   handleJobValidationRequest,
-  recommendationEngine,
+  generateJobRecommendations,
+  inAppNotificationTrigger,
+  emailReportScheduler,
+  forceRecommendationProcessingForUser,
 };

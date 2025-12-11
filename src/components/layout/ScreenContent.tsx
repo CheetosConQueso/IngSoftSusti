@@ -8,11 +8,10 @@ import { Screen, UserSession } from '@/types';
 // Importa todas las pantallas que se possono renderizar en el layout principal
 import AdminDashboard from '@/screens/admin/AdminDashboardScreen';
 import JobSearchScreen from '@/screens/user/JobSearchScreen';
-import NotificationsScreen from '@/screens/user/NotificationsScreen';
 import PreferencesScreen from '@/screens/user/PreferencesScreen';
 import ProfileScreen from '@/screens/user/ProfileScreen';
-import ReportsScreen from '@/screens/user/ReportsScreen';
 import SavedJobsScreen from '@/screens/user/SavedJobsScreen';
+import NotificationsScreen from '@/screens/user/NotificationsScreen';
 
 interface ScreenContentProps {
   currentScreen: Screen;
@@ -26,10 +25,10 @@ const screenMap: {
 } = {
   user_home: JobSearchScreen,
   saved: SavedJobsScreen,
-  reports: ReportsScreen,
-  notifications: NotificationsScreen,
   profile: ProfileScreen,
   preferences: PreferencesScreen,
+  // Añadida la pantalla de notificaciones para que coincida con la barra lateral.
+  notifications: NotificationsScreen,
   admin_dash: AdminDashboard,
 };
 
