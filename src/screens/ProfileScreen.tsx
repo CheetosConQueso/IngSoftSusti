@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useFirebaseAuth } from '@/firebase/firebase';
+import { useAuth } from '@/auth/AuthContext';
 import { userService } from '@/services/userService';
 import {
   UserProfile,
@@ -23,7 +23,7 @@ const defaultNotifPrefs: NotificationPreferences = {
  * así como sus preferencias de búsqueda y notificación.
  */
 const ProfileScreen: React.FC = () => {
-  const { currentUserSession } = useFirebaseAuth();
+  const { currentUserSession } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
@@ -43,7 +43,7 @@ const ProfileScreen: React.FC = () => {
       }
       setIsLoading(false);
     }
-  }, [currentUserSession]);
+  }, [currentUserSession?.uid]);
 
   useEffect(() => {
     fetchProfile();

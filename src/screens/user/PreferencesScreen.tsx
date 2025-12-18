@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useFirebaseAuth } from '@/firebase/firebase';
+import { useAuth } from '@/auth/AuthContext';
 import { userService } from '@/services/userService';
 import { JobSearchPreferences, NotificationPreferences, NotificationFrequency } from '@/types';
 import Button from '@/components/ui/Button';
@@ -17,7 +17,7 @@ const defaultNotifPrefs: NotificationPreferences = {
 };
 
 const PreferencesScreen: React.FC = () => {
-  const { currentUserSession } = useFirebaseAuth();
+  const { currentUserSession } = useAuth();
   const [jobPrefs, setJobPrefs] = useState<Partial<JobSearchPreferences>>(defaultJobPrefs);
   const [notifPrefs, setNotifPrefs] = useState<Partial<NotificationPreferences>>(defaultNotifPrefs);
   const [saving, setSaving] = useState(false);
@@ -37,7 +37,7 @@ const PreferencesScreen: React.FC = () => {
       }
     };
     void fetchPreferences();
-  }, [currentUserSession]);
+  }, [currentUserSession?.uid]);
 
   const handleSave = async () => {
     if (!currentUserSession?.uid) return;
@@ -78,6 +78,18 @@ const PreferencesScreen: React.FC = () => {
     setJobPrefs(defaultJobPrefs);
   };
 
+  const handleJobPrefsChange = <K extends keyof JobSearchPreferences>(field: K, value: JobSearchPreferences[K]) => {
+    setJobPrefs((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleNotifPrefsChange = <K extends keyof NotificationPreferences>(
+    field: K,
+    value: NotificationPreferences[K]
+  ) => {
+    setNotifPrefs((prev) => ({ ...prev, [field]: value }));
+  };
+
+
   if (loading) {
     return <LoadingSpinner />;
   }
@@ -94,7 +106,7 @@ const PreferencesScreen: React.FC = () => {
         <section>
           <div className="flex justify-between items-center mb-2">
             <h3 className="text-xl font-bold">Preferencias de Empleo</h3>
-            <Button onClick={handleClearJobPrefs} variant="ghost" size="sm">
+            <Button onClick={handleClearJobPrefs} variant="ghost" className="px-3 py-1 text-sm">
               Limpiar
             </Button>
           </div>
@@ -111,7 +123,7 @@ const PreferencesScreen: React.FC = () => {
                 id="keywords"
                 placeholder="Ej: react, node, ux"
                 value={(jobPrefs.keywords || []).join(', ')}
-                onChange={(e) => setJobPrefs({ ...jobPrefs, keywords: e.target.value.split(',').map((k) => k.trim()) })}
+                onChange={(e) => handleJobPrefsChange('keywords', e.target.value.split(',').map((k) => k.trim()))}
               />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -124,7 +136,7 @@ const PreferencesScreen: React.FC = () => {
                   id="locations"
                   placeholder="Remoto, Santiago"
                   value={(jobPrefs.locations || []).join(', ')}
-                  onChange={(e) => setJobPrefs({ ...jobPrefs, locations: e.target.value.split(',').map((l) => l.trim()) })}
+                  onChange={(e) => handleJobPrefsChange('locations', e.target.value.split(',').map((l) => l.trim()))}
                 />
               </div>
               <div>
@@ -135,7 +147,7 @@ const PreferencesScreen: React.FC = () => {
                   type="number"
                   id="minSalary"
                   value={jobPrefs.minSalary || 0}
-                  onChange={(e) => setJobPrefs({ ...jobPrefs, minSalary: Number(e.target.value) })}
+                  onChange={(e) => handleJobPrefsChange('minSalary', Number(e.target.value))}
                 />
               </div>
             </div>
@@ -146,7 +158,7 @@ const PreferencesScreen: React.FC = () => {
               <select
                 id="experience"
                 value={jobPrefs.experience || 'Sin experiencia'}
-                onChange={(e) => setJobPrefs({ ...jobPrefs, experience: e.target.value as JobSearchPreferences['experience'] })}
+                onChange={(e) => handleJobPrefsChange('experience', e.target.value as JobSearchPreferences['experience'])}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option>Sin experiencia</option>
@@ -168,8 +180,8 @@ const PreferencesScreen: React.FC = () => {
                 type="checkbox"
                 id="email-notif"
                 className="h-6 w-6 rounded text-blue-600 focus:ring-blue-500"
-                checked={notifPrefs.email}
-                onChange={(e) => setNotifPrefs({ ...notifPrefs, email: e.target.checked })}
+                checked={notifPrefs.email || false}
+                onChange={(e) => handleNotifPrefsChange('email', e.target.checked)}
               />
             </div>
             <div className="flex items-center justify-between">
@@ -178,8 +190,8 @@ const PreferencesScreen: React.FC = () => {
                 type="checkbox"
                 id="inapp-notif"
                 className="h-6 w-6 rounded text-blue-600 focus:ring-blue-500"
-                checked={notifPrefs.inApp}
-                onChange={(e) => setNotifPrefs({ ...notifPrefs, inApp: e.target.checked })}
+                checked={notifPrefs.inApp || false}
+                onChange={(e) => handleNotifPrefsChange('inApp', e.target.checked)}
               />
             </div>
             {notifPrefs.email && (
@@ -188,7 +200,7 @@ const PreferencesScreen: React.FC = () => {
                 <select
                   id="frequency"
                   value={notifPrefs.frequency}
-                  onChange={(e) => setNotifPrefs({ ...notifPrefs, frequency: e.target.value as NotificationFrequency })}
+                  onChange={(e) => handleNotifPrefsChange('frequency', e.target.value as NotificationFrequency)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="daily">Diario</option>

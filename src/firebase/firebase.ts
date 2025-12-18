@@ -1,16 +1,8 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import {
-  getAuth,
-  onAuthStateChanged,
-  signOut,
-  User,
-} from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
-import { useState, useEffect } from 'react';
-import { UserSession } from '@/types';
-import { userService } from '@/services/userService'; // Importado para leer el perfil de usuario desde Firestore.
 
 // --- Tipos de Datos Compartidos ---
 
@@ -52,58 +44,6 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 export const functions = getFunctions(app, 'us-central1');
-
-/**
- * Hook personalizado para gestionar el estado de autenticación de Firebase.
- * Proporciona la sesión del usuario actual, el estado de carga y funciones para iniciar/cerrar sesión.
- */
-export const useFirebaseAuth = () => {
-  const [currentUserSession, setCurrentUserSession] = useState<UserSession | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
-      if (user) {
-        // Al detectar un usuario autenticado, buscamos su perfil en Firestore
-        // para obtener su rol y otros datos. Esto unifica la lógica de sesión
-        // con la lógica de registro en `LoginScreen.tsx`.
-        const userProfile = await userService.getUserProfile(user.uid);
-        
-        if (userProfile) {
-          console.log(`[AUTH] Sesión hidratada para ${userProfile.email}, rol: ${userProfile.role}`);
-          setCurrentUserSession({
-            uid: user.uid,
-            email: user.email || '',
-            name: userProfile.name,
-            role: userProfile.role || 'user', // Aseguramos un rol por defecto si no está en el perfil.
-          });
-        } else {
-          // Este caso ocurre si un usuario está en Firebase Auth pero no tiene un
-          // documento de perfil en Firestore (p. ej., si la creación del perfil falló).
-          // Para evitar un estado inconsistente, cerramos su sesión.
-          console.error(
-            `[AUTH] Error: Usuario autenticado con UID ${user.uid} pero sin perfil en Firestore. Cerrando sesión.`
-          );
-          signOut(auth);
-          setCurrentUserSession(null);
-        }
-      } else {
-        console.log('[AUTH] No se detectó ningún usuario.');
-        setCurrentUserSession(null);
-      }
-      setAuthLoading(false);
-    });
-
-    // Limpiar la suscripción al desmontar el componente para evitar fugas de memoria.
-    return () => unsubscribe();
-  }, []);
-
-  const userLogout = () => signOut(auth);
-
-  // La función `userLogin` fue eliminada porque usaba datos simulados y es obsoleta.
-  // El inicio de sesión real ahora se gestiona directamente en `LoginScreen.tsx`.
-  return { currentUserSession, authLoading, userLogout };
-};
 
 /**
  * Nombres de las colecciones principales en Firestore.

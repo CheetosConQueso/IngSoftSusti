@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { User, Briefcase } from 'lucide-react';
 import { userService } from '@/services/userService';
 import { jobService } from '@/services/jobService';
-import type { UserForAdmin } from '@/types';
+import type { UserForAdmin, UserSession } from '@/types';
 import type { JobListing } from '@/firebase/firebase';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import UserListItem from '@/screens/admin/UserListItem';
@@ -10,7 +10,11 @@ import JobListItem from '@/screens/admin/JobListItem';
 
 type AdminView = 'users' | 'jobs';
 
-const AdminDashboardScreen: React.FC = () => {
+interface AdminDashboardProps {
+  currentUserSession: UserSession;
+}
+
+const AdminDashboardScreen: React.FC<AdminDashboardProps> = ({ currentUserSession }) => {
   const [view, setView] = useState<AdminView>('users');
   const [users, setUsers] = useState<UserForAdmin[]>([]);
   const [jobs, setJobs] = useState<JobListing[]>([]);
@@ -85,7 +89,9 @@ const AdminDashboardScreen: React.FC = () => {
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
       <header className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Panel de Administración</h1>
-        <p className="text-gray-600 mt-1">Gestiona usuarios, ofertas de trabajo y fuentes.</p>
+        <p className="text-gray-600 mt-1">
+          Bienvenido, {currentUserSession.name || currentUserSession.email}. Desde aquí puedes gestionar usuarios y ofertas de trabajo.
+        </p>
       </header>
 
       <div className="mb-6 border-b border-gray-200">

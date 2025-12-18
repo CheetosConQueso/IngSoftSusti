@@ -41,12 +41,14 @@ const defaultNotifPrefs: NotificationPreferences = {
   maxJobs: 5,
 };
 
+type SkillFromDB = string | { name: string; level: string };
+
 const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onLogout,
   onboardingMode = false,
   onProfileComplete,
 }) => {
-  const { user } = useAuth(); // Obtener el usuario de nuestro contexto de autenticación
+  const { currentUserSession } = useAuth(); // Obtener el usuario de nuestro contexto de autenticación
   const [isEditing, setIsEditing] = useState(onboardingMode);
   const [activeTab, setActiveTab] = useState<'personal' | 'skills'>('personal');
 
@@ -57,8 +59,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   useEffect(() => {
     const fetchProfile = async () => {
-      if (user?.uid) {
-        const userProfile = await userService.getUserProfile(user.uid);
+      if (currentUserSession?.uid) {
+        const userProfile = await userService.getUserProfile(currentUserSession.uid);
         if (userProfile) {
           setProfile({
             ...userProfile,
@@ -66,18 +68,18 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
             jobPreferences: userProfile.jobPreferences || defaultJobPrefs,
             notificationPreferences: userProfile.notificationPreferences || defaultNotifPrefs,
           });
-          // Carga las habilidades desde el perfil del usuario.
-          // Se añade un ID temporal para que React pueda manejar la lista.
-          const loadedSkills = (userProfile.skills || []).map((skillName, index) => ({
+          // Carga las habilidades (ahora como objetos) desde el perfil del usuario.
+          const loadedSkills = ((userProfile.skills || []) as SkillFromDB[]).map((skill, index) => ({
             id: index,
-            name: skillName,
-            level: 'Intermedio', // El nivel no se guarda, se puede mejorar en el futuro.
+            // Si el perfil antiguo solo guardaba strings, se mantiene la compatibilidad.
+            name: typeof skill === 'string' ? skill : skill.name,
+            level: typeof skill === 'string' ? 'Intermedio' : skill.level || 'Intermedio',
           }));
           setSkills(loadedSkills);
-        } else if (user?.email) {
+        } else if (currentUserSession?.email) {
           // Fallback para un nuevo usuario que aún no tiene perfil en la DB
           setProfile({
-            email: user.email,
+            email: currentUserSession.email,
             jobPreferences: defaultJobPrefs,
             notificationPreferences: defaultNotifPrefs,
           });
@@ -85,7 +87,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
       }
     };
     void fetchProfile();
-  }, [user]);
+  }, [currentUserSession?.uid]);
 
   const [newSkill, setNewSkill] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState('Intermedio');
@@ -110,7 +112,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
   };
 
   const handleSaveProfile = async () => {
-    if (!user?.uid || !profile) {
+    if (!currentUserSession?.uid || !profile) {
       setMessage('Error: No se ha podido identificar al usuario.');
       setSaving(false);
       return;
@@ -132,7 +134,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     }
 
     try {
-      const profileData: Partial<UserProfile> = {
+      const profileData = {
         name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
         firstName: profile.firstName,
         lastName: profile.lastName,
@@ -140,12 +142,13 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
         location: profile.location,
         age: Number(profile.age) || undefined,
         headline: profile.headline,
-        skills: skills.map((s) => s.name),
+        // Guardar el objeto completo de la habilidad (nombre y nivel)
+        skills: skills.map(({ name, level }) => ({ name, level })),
       };
 
       // Llama a un único método para una escritura eficiente en la base de datos,
       // consolidando todas las actualizaciones del perfil en una sola operación.
-      await userService.saveUserProfile(user.uid, profileData);
+      await userService.saveUserProfile(currentUserSession.uid, profileData as unknown as Partial<UserProfile>);
 
       setMessage('Perfil guardado correctamente');
       if (onboardingMode && onProfileComplete) {
@@ -218,7 +221,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <Input
             type="number"
             value={profile.age || ''}
-            onChange={(e) => setProfile({ ...profile, age: String(e.target.value) })}
+            onChange={(e) => setProfile({ ...profile, age: Number(e.target.value) })}
             required
           />
         </div>

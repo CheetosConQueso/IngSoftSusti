@@ -10,7 +10,7 @@ import { jobService } from '@/services/jobService';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import JobCard from '@/components/ui/JobCard';
-import { useFirebaseAuth } from '@/firebase/firebase'; // Importar el hook de autenticación
+import { useAuth } from '@/auth/AuthContext'; // Importar el hook de autenticación
 
 const JobSearchScreen: React.FC = () => {
   const [query, setQuery] = useState('');
@@ -21,7 +21,7 @@ const JobSearchScreen: React.FC = () => {
   const [savedJobsMap, setSavedJobsMap] = useState<Map<string, string>>(new Map());
 
   // Usamos el hook para obtener el estado de autenticación del usuario.
-  const { currentUserSession } = useFirebaseAuth();
+  const { currentUserSession } = useAuth();
 
   useEffect(() => {
     if (!currentUserSession?.uid) {

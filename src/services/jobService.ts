@@ -276,10 +276,13 @@ class JobService {
         .split(/\s+/)
         .filter((kw) => kw.length > 0);
 
-      if (allKeywords.length > 0) {
-        allKeywords.slice(0, 10).forEach((keyword) => {
-          constraints.push(where('_searchKeywords', 'array-contains', keyword));
-        });
+      // Firestore allows a maximum of 10 elements in an 'array-contains-any' query.
+      const keywordsForQuery = allKeywords.slice(0, 10);
+
+      if (keywordsForQuery.length > 0) {
+        // Use 'array-contains-any' to find jobs that match ANY of the keywords. This is the correct
+        // operator for this kind of search and avoids the "maximum of 1 'array-contains' filter" error.
+        constraints.push(where('_searchKeywords', 'array-contains-any', keywordsForQuery));
       }
 
       if (filters.minSalary) {

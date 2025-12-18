@@ -29,13 +29,24 @@ const formatSalary = (salary?: { min?: number; max?: number; currency?: string |
 };
 
 // Helper function to calculate days ago
-const calculateDaysAgo = (postedAt: JobListing['postedAt']) => {
+const formatRelativeTime = (postedAt: JobListing['postedAt']) => {
   if (!postedAt) return null;
+  const now = new Date();
+  const date = new Date(postedAt as unknown as string);
   const days = Math.floor(
-    (Date.now() - new Date(postedAt as unknown as string).getTime()) / (1000 * 60 * 60 * 24)
+    (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
   );
-  if (days < 0) return 'Próximamente';
-  if (days === 0) return 'Hoy';
+  const hours = Math.floor(
+    (now.getTime() - date.getTime()) / (1000 * 60 * 60)
+  );
+  const minutes = Math.floor(
+    (now.getTime() - date.getTime()) / (1000 * 60)
+  );
+
+  if (minutes < 1) return 'hace un momento';
+  if (minutes < 60) return `hace ${minutes} min`;
+  if (hours < 24) return `hace ${hours} h`;
+  if (days === 1) return 'ayer';
   return `Hace ${days} día${days !== 1 ? 's' : ''}`;
 };
 
@@ -84,8 +95,8 @@ const JobCard: React.FC<JobCardProps> = ({
       <div className="p-5 space-y-4 flex-grow">
         <div className="space-y-2">
           <div className="flex items-center text-gray-600 text-sm"><MapPin size={16} className="mr-2 text-blue-600" />{job.location}</div>
-          {job.salary && (<div className="flex items-center text-gray-600 text-sm font-medium"><DollarSign size={16} className="mr-2 text-green-600" />{formatSalary(job.salary)}</div>)}
-          {job.postedAt && (<div className="flex items-center text-gray-500 text-sm"><Clock size={16} className="mr-2" />{calculateDaysAgo(job.postedAt)}</div>)}
+          {job.salary && <div className="flex items-center text-gray-600 text-sm font-medium"><DollarSign size={16} className="mr-2 text-green-600" />{formatSalary(job.salary)}</div>}
+          {job.postedAt && <div className="flex items-center text-gray-500 text-sm"><Clock size={16} className="mr-2" />{formatRelativeTime(job.postedAt)}</div>}
         </div>
         {job.description && <p className="text-gray-600 text-sm line-clamp-3">{job.description}</p>}
         {job.skills && job.skills.length > 0 && (

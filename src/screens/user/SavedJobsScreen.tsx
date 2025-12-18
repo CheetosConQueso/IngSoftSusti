@@ -11,19 +11,19 @@ import { Briefcase } from 'lucide-react';
 import JobCard from '@/components/ui/JobCard';
 
 const SavedJobsScreen: React.FC = () => {
-  const { user } = useAuth();
+  const { currentUserSession } = useAuth();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchSavedJobs = async () => {
-    if (!user?.uid) {
+    if (!currentUserSession?.uid) {
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
       // La lógica de carga ahora es eficiente: jobStorageService.getSavedJobs ya nos devuelve los trabajos completos.
-      const jobs = await jobService.getSavedJobs(user.uid);
+      const jobs = await jobService.getSavedJobs(currentUserSession.uid);
       setSavedJobs(jobs);
     } catch (error) {
       console.error('Error al cargar los trabajos guardados:', error);
@@ -35,14 +35,14 @@ const SavedJobsScreen: React.FC = () => {
 
   useEffect(() => {
     void fetchSavedJobs();
-  }, [user?.uid]);
+  }, [currentUserSession?.uid]);
 
   const handleUnsaveJob = async (savedJobId: string) => {
-    if (!user?.uid) return;
+    if (!currentUserSession?.uid) return;
     try {
       // Actualización optimista para una UI más rápida: se elimina el trabajo de la vista inmediatamente.
       setSavedJobs((currentJobs) => currentJobs.filter((job) => job.id !== savedJobId));
-      await jobService.removeSavedJob(savedJobId, user.uid);
+      await jobService.removeSavedJob(savedJobId, currentUserSession.uid);
     } catch (error) {
       console.error('Error al quitar trabajo guardado:', error);
       // Si la operación falla, se revierte el cambio recargando los datos.

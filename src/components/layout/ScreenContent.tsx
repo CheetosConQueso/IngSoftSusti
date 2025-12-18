@@ -19,25 +19,28 @@ interface ScreenContentProps {
   handleLogout: () => void;
 }
 
-// Un mapa para renderizar la pantalla correcta de forma limpia y escalable.
-const screenMap: {
-  [key in Screen]?: React.ComponentType<Omit<ScreenContentProps, 'currentScreen'>>;
-} = {
-  user_home: JobSearchScreen,
-  saved: SavedJobsScreen,
-  profile: ProfileScreen,
-  preferences: PreferencesScreen,
-  // Añadida la pantalla de notificaciones para que coincida con la barra lateral.
-  notifications: NotificationsScreen,
-  admin_dash: AdminDashboard,
-};
-
-const ScreenContent: React.FC<ScreenContentProps> = ({ currentScreen, ...props }) => {
-  const ScreenComponent = screenMap[currentScreen];
-
-  if (ScreenComponent) {
-    // Pasa todas las props restantes (currentUserSession, handleLogout) a la pantalla
-    return <ScreenComponent {...props} />;
+const ScreenContent: React.FC<ScreenContentProps> = ({
+  currentScreen,
+  currentUserSession,
+  handleLogout,
+}) => {
+  // Usamos un switch para renderizar el componente correcto con las props correctas.
+  // Esto es más seguro en cuanto a tipos y más explícito que un mapa genérico.
+  switch (currentScreen) {
+    case 'user_home':
+      return <JobSearchScreen />;
+    case 'saved':
+      return <SavedJobsScreen />;
+    case 'profile':
+      // Pasamos `handleLogout` a la prop `onLogout` que espera ProfileScreen.
+      return <ProfileScreen onLogout={handleLogout} />;
+    case 'preferences':
+      return <PreferencesScreen />;
+    case 'notifications':
+      return <NotificationsScreen />;
+    case 'admin_dash':
+      // Pasamos la sesión del usuario al dashboard de admin, que puede necesitarla.
+      return <AdminDashboard currentUserSession={currentUserSession} />;
   }
 
   // Fallback para cualquier pantalla no implementada

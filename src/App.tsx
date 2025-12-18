@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Screen } from '@/types'; // Import Screen type from types.ts
-import { useFirebaseAuth } from '@/firebase/firebase';
+import { useAuth } from '@/auth/AuthContext';
 import { JobProvider } from '@/context/JobContext';
 
 // Import layout components
@@ -15,8 +15,8 @@ import LoginScreen from './screens/auth/LoginScreen';
 const App: React.FC = () => {
   // El hook de autenticación ahora maneja el login/registro internamente.
   // Se elimina la aserción de tipo `as UseAuthReturn` porque ya no es necesaria.
-  const { currentUserSession, authLoading, userLogout } = useFirebaseAuth();
-  
+  const { currentUserSession, loading: authLoading, userLogout } = useAuth();
+
   // El 'userRole' es derivado directamente de 'currentUserSession'
   // const [userRole, setUserRole] = useState<Role>(null); // <- Eliminado
   const userRole = currentUserSession?.role || null;
@@ -53,7 +53,7 @@ const App: React.FC = () => {
 
   // Layout principal para usuarios autenticados
   return (
-    <JobProvider>
+    <JobProvider currentUserSession={currentUserSession}>
       <div className="flex h-screen w-screen bg-gray-100 font-sans relative"> {/* Added relative for mobile menu positioning */}
         <DesktopSidebar
           userRole={userRole}
