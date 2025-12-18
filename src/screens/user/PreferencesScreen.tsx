@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+// Importa useNavigate para la redirección
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { userService } from '@/services/userService';
 import { JobSearchPreferences, NotificationPreferences, NotificationFrequency } from '@/types';
@@ -17,15 +19,32 @@ const defaultNotifPrefs: NotificationPreferences = {
 };
 
 const PreferencesScreen: React.FC = () => {
+  // Ahora también obtenemos 'userRole' del contexto de autenticación
   const { currentUserSession } = useAuth();
+  const navigate = useNavigate();
   const [jobPrefs, setJobPrefs] = useState<Partial<JobSearchPreferences>>(defaultJobPrefs);
   const [notifPrefs, setNotifPrefs] = useState<Partial<NotificationPreferences>>(defaultNotifPrefs);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
+  
+  useEffect(() => {
+    // Si el usuario es un administrador, lo redirigimos a su panel principal.
+    if (currentUserSession?.role === 'admin') {
+      console.log('[PreferencesScreen] Rol de administrador detectado, redirigiendo...');
+      // Cambia '/admin' por la ruta que corresponda a tu panel de administrador.
+      navigate('/admin', { replace: true });
+    }
+  }, [currentUserSession, navigate]);
 
   useEffect(() => {
     const fetchPreferences = async () => {
+      // Si el usuario es un admin, no hay necesidad de buscar sus preferencias de usuario.
+      if (currentUserSession?.role === 'admin') {
+        setLoading(false);
+        return;
+      }
+
       if (currentUserSession?.uid) {
         setLoading(true);
         const profile = await userService.getUserProfile(currentUserSession.uid);
@@ -37,7 +56,7 @@ const PreferencesScreen: React.FC = () => {
       }
     };
     void fetchPreferences();
-  }, [currentUserSession?.uid]);
+  }, [currentUserSession]);
 
   const handleSave = async () => {
     if (!currentUserSession?.uid) return;
@@ -90,7 +109,8 @@ const PreferencesScreen: React.FC = () => {
   };
 
 
-  if (loading) {
+  // Muestra el spinner mientras carga o si el usuario es un admin (justo antes de redirigir).
+  if (loading || currentUserSession?.role === 'admin') {
     return <LoadingSpinner />;
   }
 

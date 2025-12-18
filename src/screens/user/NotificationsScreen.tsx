@@ -35,10 +35,21 @@ const formatRelativeTime = (date: Date): string => {
 };
 
 const NotificationsScreen: React.FC = () => {
+  // Asumimos que el hook de autenticación también provee el rol del usuario.
   const { currentUserSession } = useAuth();
   const navigate = useNavigate(); // Hook para la navegación
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Si el usuario es un administrador, redirigirlo fuera de esta pantalla.
+    if (currentUserSession?.role === 'admin') {
+      console.log('[NotificationsScreen] Rol de administrador detectado, redirigiendo...');
+      // Redirige a la página principal del panel de administrador.
+      // Puedes cambiar '/admin' por la ruta que corresponda.
+      navigate('/admin', { replace: true });
+    }
+  }, [currentUserSession, navigate]);
 
   useEffect(() => {
     /**
@@ -47,6 +58,13 @@ const NotificationsScreen: React.FC = () => {
      */
     const generateMockNotifications = async () => {
       const userId = currentUserSession?.uid;
+
+      // No generar notificaciones para administradores. El hook anterior ya debería haber redirigido.
+      if (currentUserSession?.role === 'admin') {
+        setLoading(false);
+        return;
+      }
+
       if (!userId) {
         console.log('[NotificationsScreen] No hay sesión de usuario. No se mostrarán notificaciones.');
         setNotifications([]);
@@ -105,7 +123,7 @@ const NotificationsScreen: React.FC = () => {
 
     void generateMockNotifications();
     // No se retorna una función de limpieza porque no hay un listener en tiempo real.
-  }, [currentUserSession?.uid]);
+  }, [currentUserSession, navigate]);
 
   const handleNotificationClick = async (notification: UserNotification) => {
     const isMock = notification.id.startsWith('mock-');
@@ -144,7 +162,8 @@ const NotificationsScreen: React.FC = () => {
     }
   };
 
-  if (loading) {
+  // Muestra un spinner mientras carga o si el usuario es un admin (justo antes de redirigir).
+  if (loading || currentUserSession?.role === 'admin') {
     return <LoadingSpinner />;
   }
 

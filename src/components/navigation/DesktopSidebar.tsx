@@ -34,6 +34,16 @@ const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <h1 className="text-2xl font-bold text-gray-800 ml-2">ChapaTuChamba</h1>
       </div>
       <nav className="flex-1">
+        {userRole === 'admin' && (
+          <SidebarItem
+            screen="admin_dash"
+            icon={Monitor}
+            label="Admin Dashboard"
+            currentScreen={currentScreen}
+            setCurrentScreen={setCurrentScreen}
+            onItemClick={onItemClick}
+          />
+        )}
         {userRole === 'user' && (
           <>
             <SidebarItem
@@ -60,33 +70,22 @@ const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               setCurrentScreen={setCurrentScreen}
               onItemClick={onItemClick}
             />
+            <SidebarItem
+              screen="preferences"
+              icon={Settings}
+              label="Preferencias"
+              currentScreen={currentScreen}
+              setCurrentScreen={setCurrentScreen}
+              onItemClick={onItemClick}
+            />
           </>
         )}
-        {userRole === 'admin' && (
-          <SidebarItem
-            screen="admin_dash"
-            icon={Monitor}
-            label="Admin Dashboard"
-            currentScreen={currentScreen}
-            setCurrentScreen={setCurrentScreen}
-            onItemClick={onItemClick}
-          />
-        )}
-        
       </nav>
       <div className="mt-auto">
         <SidebarItem
           screen="profile"
           icon={User}
           label="Mi Perfil"
-          currentScreen={currentScreen}
-          setCurrentScreen={setCurrentScreen}
-          onItemClick={onItemClick}
-        />
-        <SidebarItem
-          screen="preferences"
-          icon={Settings}
-          label="Preferencias"
           currentScreen={currentScreen}
           setCurrentScreen={setCurrentScreen}
           onItemClick={onItemClick}
