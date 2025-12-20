@@ -1,3 +1,14 @@
+# Dependencies
+# Never commit node_modules folders
+/node_modules
+/functions/node_modules
+
+# Build output
+/dist
+/dist-ssr
+/functions/lib
+/coverage
+
 # Logs
 logs
 *.log
@@ -6,29 +17,37 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+firebase-debug.log
+database-debug.log
 
-node_modules
-dist
-.env
-dist-ssr
-*.local
-functions/lib
+# Firebase
+# Cache and emulators
+.firebase
 
-# Local env and service account (do NOT commit these)
-.env.local
+# Local runtime config and service accounts
+# Do NOT commit these files
 functions/.runtimeconfig.json
 functions/serviceAccountKey.json
-functions/.env
+
+# Local Environment Variables
+# Do NOT commit these files
+.env
+.env.local
+.env.*.local
+
+# TypeScript cache
+*.tsbuildinfo
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-.env.*
+# OS generated files
+.DS_Store
+Thumbs.db
