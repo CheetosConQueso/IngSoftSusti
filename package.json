@@ -16,7 +16,8 @@
     "deploy:functions": "npm run build:functions && firebase deploy --only functions",
     "deploy:prod": "npm run deploy:functions",
     "lint": "eslint . --ext .ts,.tsx,.js,.jsx",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "postinstall": "cd functions && npm install"
   },
   "dependencies": {
     "axios": "^1.13.2",
