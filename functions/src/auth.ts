@@ -8,6 +8,39 @@ import { auth as adminAuth } from './core/firebase';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 
 /**
+ * Define los tipos de datos para la función invocable `grantAdminRoleCallable`.
+ */
+interface GrantAdminRequestData {
+  email: string;
+}
+
+interface GrantAdminResultData {
+  success: boolean;
+  message: string;
+}
+
+/**
+ * Decodifica el token de autorización de una solicitud para obtener el UID del usuario.
+ * @param req La solicitud HTTP, que puede contener la cabecera de autorización.
+ * @returns El UID del usuario o null si el token no es válido o no se proporciona.
+ */
+export const getAuthenticatedUid = async (req: {
+  headers: { authorization?: string };
+}): Promise<string | null> => {
+  if (!req.headers.authorization || !req.headers.authorization.startsWith('Bearer ')) {
+    return null;
+  }
+  const idToken = req.headers.authorization.split('Bearer ')[1];
+  try {
+    const decodedToken = await adminAuth.verifyIdToken(idToken);
+    return decodedToken.uid;
+  } catch (error: unknown) {
+    logger.warn('Failed to verify auth token.', { error });
+    return null;
+  }
+};
+
+/**
  * Middleware para verificar que el usuario autenticado tiene el rol de administrador.
  * Se basa en los Custom Claims de Firebase Auth.
  */
@@ -48,11 +81,10 @@ export async function grantAdminRole(email: string): Promise<void> {
 /**
  * Función Callable para permitir que un administrador conceda el rol de administrador a otro usuario.
  */
-export const grantAdminRoleCallable = onCall(async (request) => {
+export const grantAdminRoleCallable = onCall<GrantAdminRequestData>(async (request): Promise<GrantAdminResultData> => {
   const { data, auth } = request;
 
   // 1. Asegurarse de que el usuario que llama está autenticado y es un administrador.
-  //    Esto corrige el error de que `context.auth` (ahora `auth`) pueda ser indefinido.
   if (auth?.token.admin !== true) {
     throw new HttpsError(
       'permission-denied',
@@ -60,9 +92,9 @@ export const grantAdminRoleCallable = onCall(async (request) => {
     );
   }
 
-  // 2. Acceder a `email` de forma segura desde `data`, que es de tipo `any`.
-  //    Esto corrige el error de que la propiedad `email` no existe en el tipo.
-  const email = (data as { email?: unknown }).email;
+  // 2. Acceder a `email` de forma segura. Ahora `data` está tipado gracias
+  //    a la definición genérica de `onCall<GrantAdminRequestData>`.
+  const email = data.email;
   if (!email || typeof email !== 'string') {
     throw new HttpsError(
       'invalid-argument',

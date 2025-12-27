@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext'; // Usar el hook de autenticación principal de la app
 import { jobService } from '@/services/jobService';
-import { userService } from '@/services/userService';
 import { UserNotification } from '@/types';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import Button from '@/components/ui/Button';
@@ -52,90 +51,31 @@ const NotificationsScreen: React.FC = () => {
   }, [currentUserSession, navigate]);
 
   useEffect(() => {
-    /**
-     * Genera notificaciones simuladas basadas en las preferencias del usuario.
-     * Esta es una solución temporal del lado del cliente ya que el listener del backend no devuelve datos.
-     */
-    const generateMockNotifications = async () => {
-      const userId = currentUserSession?.uid;
-
-      // No generar notificaciones para administradores. El hook anterior ya debería haber redirigido.
-      if (currentUserSession?.role === 'admin') {
-        setLoading(false);
-        return;
-      }
-
-      if (!userId) {
-        console.log('[NotificationsScreen] No hay sesión de usuario. No se mostrarán notificaciones.');
-        setNotifications([]);
-        setLoading(false);
-        return;
-      }
-
-      console.log('[NotificationsScreen] Generando notificaciones locales para el usuario:', userId);
+    if (currentUserSession?.uid && currentUserSession.role !== 'admin') {
       setLoading(true);
+      console.log('[NotificationsScreen] Suscribiéndose a notificaciones reales para el usuario:', currentUserSession.uid);
 
-      try {
-        // 1. Obtener preferencias del usuario desde su perfil.
-        const userProfile = await userService.getUserProfile(userId);
-        const jobPrefs = userProfile?.jobPreferences;
-
-        if (!jobPrefs || (!jobPrefs.keywords?.length && !jobPrefs.locations?.length)) {
-          console.log('[NotificationsScreen] El usuario no tiene preferencias de trabajo. No se pueden generar recomendaciones.');
-          setNotifications([]);
-          setLoading(false);
-          return;
-        }
-
-        // 2. Buscar trabajos que coincidan con las preferencias del usuario.
-        // FIX: Se usan solo la primera palabra clave y ubicación para evitar un error de consulta compleja en Firestore.
-        // El error "A maximum of 1 'ARRAY_CONTAINS' filter is allowed per disjunction" ocurre cuando
-        // se intenta crear una consulta OR con múltiples palabras clave (ej: "react" OR "node").
-        // Esta simplificación genera una consulta válida para las notificaciones simuladas.
-        const primaryKeyword = (jobPrefs.keywords || [])[0] || '';
-        const primaryLocation = (jobPrefs.locations || [])[0] || '';
-        const searchFilters = {
-          keyword: primaryKeyword,
-          location: primaryLocation,
-        };
-        const potentialJobs = await jobService.searchJobs(searchFilters, 10);
-
-        // 3. Convertir los trabajos encontrados en notificaciones simuladas.
-        const generatedNotifications: UserNotification[] = potentialJobs.map((job, index) => ({
-          id: `mock-${job.id}-${index}`, // ID único para la notificación simulada
-          jobId: job.id,
-          title: `Nuevo trabajo para ti: ${job.title}`,
-          company: job.company,
-          createdAt: new Date(Date.now() - index * 3600000), // Fechas escalonadas para un aspecto más realista
-          read: false,
-          type: 'new_job',
-        }));
-
-        console.log(`[NotificationsScreen] Se generaron ${generatedNotifications.length} notificaciones locales.`);
-        setNotifications(generatedNotifications);
-      } catch (error) {
-        console.error('[NotificationsScreen] Error generando notificaciones locales:', error);
-        setNotifications([]);
-      } finally {
+      // Llama a la nueva función en jobService para escuchar notificaciones en tiempo real.
+      const unsubscribe = jobService.listenToUserNotifications(currentUserSession.uid, (realNotifications) => {
+        console.log(`[NotificationsScreen] Recibidas ${realNotifications.length} notificaciones.`);
+        setNotifications(realNotifications);
         setLoading(false);
-      }
-    }
+      });
 
-    void generateMockNotifications();
-    // No se retorna una función de limpieza porque no hay un listener en tiempo real.
+      // La función de limpieza de useEffect se encarga de cancelar la suscripción
+      // cuando el componente se desmonta, para evitar fugas de memoria.
+      return () => {
+        console.log('[NotificationsScreen] Dándose de baja de las notificaciones.');
+        unsubscribe();
+      };
+    }
+    // Si no hay usuario o es admin, no hacer nada.
+    setLoading(false);
   }, [currentUserSession, navigate]);
 
   const handleNotificationClick = async (notification: UserNotification) => {
-    const isMock = notification.id.startsWith('mock-');
-
-    // Si la notificación es simulada, solo actualizamos el estado local para que se vea como leída.
-    if (isMock) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n))
-      );
-    }
-    // Si es una notificación real, intentamos marcarla como leída en la base de datos.
-    else if (currentUserSession?.uid && !notification.read) {
+    // Ya no hay notificaciones simuladas, todas son reales.
+    if (currentUserSession?.uid && !notification.read) {
       try {
         // Marcar como leída solo si no lo está ya, para evitar escrituras innecesarias.
         await jobService.markNotificationAsRead(currentUserSession.uid, notification.id);
@@ -149,10 +89,8 @@ const NotificationsScreen: React.FC = () => {
   };
 
   const handleMarkAllAsRead = async () => {
-    // Actualiza el estado local para que todas las notificaciones (incluidas las simuladas) se marquen como leídas en la UI.
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-
-    // Llama al servicio para marcar como leídas las notificaciones que sí existen en la base de datos.
+    // Llama al servicio para marcar todas las notificaciones como leídas en el backend.
+    // El listener onSnapshot se encargará de actualizar la UI automáticamente.
     if (currentUserSession?.uid) {
       try {
         await jobService.markAllNotificationsAsRead(currentUserSession.uid);

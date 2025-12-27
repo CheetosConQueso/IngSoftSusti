@@ -1,7 +1,6 @@
 // old path: functions/src/api/aggregator.ts
 // new path: functions/src/jobs/aggregator.ts
 // Comentario: Se ha movido la lógica del agregador de trabajos a la carpeta de dominio 'jobs' para una mejor organización.
-
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
@@ -89,18 +88,18 @@ function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
       ? rawJob.job_employment_type.toUpperCase()
       : 'NO_SPECIFIED',
     status: 'active',
-    salary: undefined, // Inicializar como undefined
   };
 
   const minSalary = rawJob.job_min_salary;
   const maxSalary = rawJob.job_max_salary;
   const currency = rawJob.job_salary_currency;
 
-  if (currency && (minSalary !== null || maxSalary !== null)) {
-    jobData.salary = {
-      min: minSalary ?? undefined,
-      max: maxSalary ?? undefined,
+  // Construir el objeto de salario solo si hay datos válidos para evitar errores de 'undefined' en Firestore.
+  if (currency && (minSalary != null || maxSalary != null)) {
+    (jobData as JobListing).salary = {
       currency: currency,
+      ...(minSalary != null && { min: minSalary }),
+      ...(maxSalary != null && { max: maxSalary }),
     };
   }
 
@@ -117,14 +116,33 @@ function mapJSearchJobToJobListing(rawJob: JSearchJob): JobListing | null {
   return finalJobData;
 }
 
-async function fetchFromJSearch(): Promise<JobListing[]> {
+/**
+ * Obtiene las consultas de búsqueda de trabajos.
+ * En un escenario real, esto podría venir de una configuración en Firestore o un archivo de configuración.
+ * @returns Un array de strings con las consultas a realizar.
+ */
+function getSearchQueries(): string[] {
+  // Ejemplo: Podrías expandir esto para cubrir más roles o industrias.
+  return [
+    'software developer',
+    'computer',
+    'computer science',
+    'computacion',
+    'computación',
+    'ciencia de la computación',
+    'ciencia de la computacion',
+    'desarrollo de software',
+    'desarrollo'
+  ];
+}
+
+async function fetchFromJSearch(query: string): Promise<JobListing[]> {
   const apiKey = JSEARCH_API_KEY.value();
   if (!apiKey) {
     logger.warn('JSEARCH_API_KEY no está configurada. Saltando agregador de JSearch.');
     return [];
   }
 
-  const query = process.env.JOB_AGGREGATOR_QUERY || 'software developer';
   const pagesToFetch = 3;
   const url = `https://jsearch.p.rapidapi.com/search?query=${encodeURIComponent(query)}&num_pages=${pagesToFetch}`;
 
@@ -159,10 +177,14 @@ async function fetchFromJSearch(): Promise<JobListing[]> {
 }
 
 export async function runJobAggregator() {
-  const version = '1.1.0';
+  const version = '1.2.0'; // Versión actualizada para reflejar la nueva lógica
   logger.info(`Iniciando el orquestador del agregador de trabajos (v${version})...`);
 
-  const sourcePromises = [fetchFromJSearch()];
+  const queries = getSearchQueries();
+  logger.info(`Se procesarán las siguientes consultas: ${queries.join(', ')}`);
+
+  // Crear una promesa de búsqueda para cada consulta
+  const sourcePromises = queries.map((query) => fetchFromJSearch(query));
 
   const settledResults = await Promise.allSettled(sourcePromises);
   const successfulJobs = settledResults
@@ -208,7 +230,7 @@ export const scheduledJobAggregator = onSchedule(
   {
     schedule: process.env.JOB_AGGREGATOR_SCHEDULE || DAILY_MIDNIGHT_SCHEDULE,
     memory: '512MiB',
-    secrets: [JSEARCH_API_KEY],
+    secrets: ['JSEARCH_API_KEY'],
   },
   runJobAggregator
 );

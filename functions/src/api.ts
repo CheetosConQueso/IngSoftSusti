@@ -3,33 +3,14 @@ import cors from 'cors';
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { getTalentClient } from './core/clients';
-import { PubSub } from '@google-cloud/pubsub';
 import * as admin from 'firebase-admin';
-import { db } from './core/firebase';
-import { requireAdmin } from './auth';
+import { db } from './core/firebase'; 
+import { requireAdmin, getAuthenticatedUid } from './auth';
 import { parseCompensation } from './utils';
-
-const pubsub = new PubSub();
-
+ 
 const allowedOrigins = ['http://localhost:3000', 'http://192.168.133.79:3000'];
 
 const app = express();
-
-const getAuthenticatedUid = async (req: {
-  headers: { authorization?: string };
-}): Promise<string | null> => {
-  if (!req.headers.authorization || !req.headers.authorization.startsWith('Bearer ')) {
-    return null;
-  }
-  const idToken = req.headers.authorization.split('Bearer ')[1];
-  try {
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
-    return decodedToken.uid;
-  } catch (error: unknown) {
-    logger.warn('Failed to verify auth token.', { error });
-    return null;
-  }
-};
 
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
@@ -59,7 +40,7 @@ app.post('/searchJobs', async (req: Request, res: Response) => {
     const uid = await getAuthenticatedUid(req);
     const { protos } = await import('@google-cloud/talent');
 
-    const client = getTalentClient();
+    const client = await getTalentClient();
 
     const request = {
       parent: parent,
@@ -178,7 +159,10 @@ app.post('/requestJobValidation', async (req: Request, res: Response) => {
     return;
   }
 
-  pubsub
+  // Use a dynamic import for the PubSub library itself. This is the most robust
+  // way to prevent any part of the library from running during deployment analysis.
+  const { PubSub } = await import('@google-cloud/pubsub');
+  new PubSub()
     .topic('trigger-job-validation')
     .publishMessage({ json: { triggeredBy: uid } })
     .catch((err) => {
@@ -188,28 +172,6 @@ app.post('/requestJobValidation', async (req: Request, res: Response) => {
   res.status(202).json({
     message:
       'La validación de la base de datos ha sido iniciada. El proceso se ejecutará en segundo plano.',
-  });
-});
-
-app.post('/requestJobNotifications', async (req: Request, res: Response) => {
-  const uid = await getAuthenticatedUid(req);
-  if (!uid) {
-    res.status(401).send('Unauthorized');
-    return;
-  }
-
-  const frequency = req.query.frequency === 'weekly' ? 'weekly' : 'daily';
-
-  const message = { json: { frequency, triggeredBy: uid } };
-  pubsub
-    .topic('trigger-job-notifications')
-    .publishMessage(message)
-    .catch((err) => {
-      logger.error(`Error al publicar mensaje para requestJobNotifications (${frequency}):`, err);
-    });
-
-  res.status(202).json({
-    message: `El envío de notificaciones '${frequency}' ha sido iniciado. El proceso se ejecutará en segundo plano.`,
   });
 });
 

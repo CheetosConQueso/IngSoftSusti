@@ -20,6 +20,8 @@ import {
   onSnapshot,
   writeBatch,
   QueryConstraint,
+  startAfter,
+  DocumentSnapshot,
 } from 'firebase/firestore';
 import { db, collections, JobListing } from '@/firebase/firebase';
 import { SavedJob, UserNotification } from '@/types';
@@ -255,7 +257,7 @@ class JobService {
   }
 
   /**
-   * Busca ofertas en la colección central 'jobs' de Firestore.
+   * Busca ofertas en la colección central 'jobs' de Firestore con paginación.
    */
   async searchJobs(
     filters: {
@@ -263,10 +265,11 @@ class JobService {
       location?: string;
       minSalary?: number;
     } = {},
-    pageLimit: number = 20
-  ): Promise<JobListing[]> {
+    pageLimit: number = 20,
+    lastVisible: DocumentSnapshot | null = null // Nuevo parámetro para paginación
+  ): Promise<{ jobs: JobListing[]; lastVisible: DocumentSnapshot | null }> {
     try {
-      if (!db) return [];
+      if (!db) return { jobs: [], lastVisible: null };
 
       const constraints: QueryConstraint[] = [];
 
@@ -276,23 +279,31 @@ class JobService {
         .split(/\s+/)
         .filter((kw) => kw.length > 0);
 
-      // Firestore allows a maximum of 10 elements in an 'array-contains-any' query.
       const keywordsForQuery = allKeywords.slice(0, 10);
 
       if (keywordsForQuery.length > 0) {
-        // Use 'array-contains-any' to find jobs that match ANY of the keywords. This is the correct
-        // operator for this kind of search and avoids the "maximum of 1 'array-contains' filter" error.
         constraints.push(where('_searchKeywords', 'array-contains-any', keywordsForQuery));
       }
 
       if (filters.minSalary) {
         constraints.push(where('salary.min', '>=', filters.minSalary));
       }
+      
+      // Siempre ordenar por 'postedAt' para una paginación consistente
+      constraints.push(orderBy('postedAt', 'desc'));
 
-      constraints.push(orderBy('postedAt', 'desc'), limit(pageLimit));
+      // Añadir el cursor de paginación si se proporciona
+      if (lastVisible) {
+        constraints.push(startAfter(lastVisible));
+      }
+
+      constraints.push(limit(pageLimit));
 
       const q = query(collection(db, collections.JOBS), ...constraints);
       const snapshot = await getDocs(q);
+
+      const newLastVisible = snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null;
+
       const jobs = snapshot.docs.map((doc) => {
         const data = doc.data();
         const postedAt =
@@ -304,10 +315,10 @@ class JobService {
         } as JobListing;
       });
 
-      return jobs;
+      return { jobs, lastVisible: newLastVisible };
     } catch (error) {
       console.error('Error buscando ofertas:', error);
-      return [];
+      return { jobs: [], lastVisible: null };
     }
   }
 

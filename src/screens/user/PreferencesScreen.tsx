@@ -83,13 +83,25 @@ const PreferencesScreen: React.FC = () => {
         jobPreferences: completeJobPrefs,
         notificationPreferences: completeNotifPrefs,
       });
-      setStatusMessage('Preferencias guardadas con éxito!');
+      setStatusMessage('Preferencias guardadas. Actualizando tus recomendaciones...');
+
+      // Dispara la regeneración de recomendaciones. No esperamos (await) a que termine
+      // para dar una respuesta más rápida al usuario.
+      userService.triggerRecommendationRegeneration(currentUserSession.uid)
+        .then((response) => {
+          console.log(response.message);
+          setStatusMessage('¡Preferencias guardadas y recomendaciones actualizadas!');
+        })
+        .catch((error) => {
+          console.error('La regeneración de recomendaciones falló en segundo plano:', error);
+          setStatusMessage('Preferencias guardadas, pero hubo un error al actualizar las recomendaciones.');
+        });
     } catch (error) {
       console.error('Error guardando preferencias:', error);
       setStatusMessage('Error al guardar las preferencias.');
     } finally {
       setSaving(false);
-      setTimeout(() => setStatusMessage(''), 3000);
+      setTimeout(() => setStatusMessage(''), 5000); // Aumentamos el tiempo para que el usuario vea el mensaje final.
     }
   };
 

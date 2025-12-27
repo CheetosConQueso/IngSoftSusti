@@ -1,26 +1,32 @@
-// old path: functions/src/jobs.ts
-// new path: functions/src/index.ts
-// Comentario: El archivo ha sido refactorizado para ser el punto de entrada principal.
-// Ahora importa y exporta las funciones desde módulos específicos para una mejor organización.
+import * as admin from 'firebase-admin';
 
-// API Endpoints
-import { searchJobs } from './api/search';
+// Inicializa el SDK de Admin una sola vez al principio.
+admin.initializeApp();
 
-// Job-related scheduled functions
+/**
+ * Este archivo es el punto de entrada principal para todas tus Cloud Functions.
+ * Todas las funciones que se deseen desplegar deben ser exportadas desde aquí.
+ */
+
+// --- API Principal (Express App) ---
+// Contiene todos los endpoints como /searchJobs, /saveJob, /admin/*, etc.
+import { api } from './api';
+
+// --- Funciones Programadas de Trabajos (Jobs) ---
 import { scheduledJobAggregator } from './jobs/aggregator';
 import { scheduledJobValidator, handleJobValidationRequest } from './jobs/validator';
 
-// User-related scheduled functions
+// --- Funciones Programadas de Usuario y Recomendaciones ---
 import {
   generateJobRecommendations,
   inAppNotificationTrigger,
   emailReportScheduler,
   forceRecommendationProcessingForUser,
+  regenerateRecommendationsForUser,
 } from './users/recommender';
 
-// Export todas las funciones para que Firebase las pueda desplegar
 export {
-  searchJobs,
+  api, // Exporta la API principal en lugar de la función de búsqueda redundante
   scheduledJobAggregator,
   scheduledJobValidator,
   handleJobValidationRequest,
@@ -28,4 +34,5 @@ export {
   inAppNotificationTrigger,
   emailReportScheduler,
   forceRecommendationProcessingForUser,
+  regenerateRecommendationsForUser,
 };

@@ -47,6 +47,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             displayName: firebaseUser.displayName,
           };
           console.log(`[AuthContext] Sesión hidratada para ${session.email}, rol: ${session.role}`);
+
+          // --- DEBUG: Imprimir el ID Token en la consola ---
+          firebaseUser.getIdToken().then((idToken) => {
+            console.log('[DEBUG] Firebase ID Token:', idToken);
+          });
+          // --- Fin del código de DEBUG ---
+
           setCurrentUserSession(session);
         } else {
           // Caso donde el usuario está en Firebase Auth pero no tiene perfil en Firestore

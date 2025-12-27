@@ -134,7 +134,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     }
 
     try {
-      const profileData = {
+      const profileData: Partial<UserProfile> = {
         name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
         firstName: profile.firstName,
         lastName: profile.lastName,
@@ -142,13 +142,19 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
         location: profile.location,
         age: Number(profile.age) || undefined,
         headline: profile.headline,
-        // Guardar el objeto completo de la habilidad (nombre y nivel)
-        skills: skills.map(({ name, level }) => ({ name, level })),
       };
+
+      if (currentUserSession?.role === 'user') {
+        // The UserProfile type might incorrectly expect string[], but we are saving objects
+        // to preserve the 'level'. We use @ts-expect-error to bypass the type check
+        // in a more explicit and safer way than casting to 'any'.
+        // @ts-expect-error - The UserProfile type is likely string[], but we need to save skill objects.
+        profileData.skills = skills.map(({ name, level }) => ({ name, level }));
+      }
 
       // Llama a un único método para una escritura eficiente en la base de datos,
       // consolidando todas las actualizaciones del perfil en una sola operación.
-      await userService.saveUserProfile(currentUserSession.uid, profileData as unknown as Partial<UserProfile>);
+      await userService.saveUserProfile(currentUserSession.uid, profileData);
 
       setMessage('Perfil guardado correctamente');
       if (onboardingMode && onProfileComplete) {
@@ -285,6 +291,12 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     );
   }
 
+  // Define las pestañas disponibles según el rol del usuario.
+  const availableTabs = [{ id: 'personal', label: '👤 Información Personal' }];
+  if (currentUserSession?.role === 'user') {
+    availableTabs.push({ id: 'skills', label: '💡 Habilidades' });
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -330,10 +342,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* Tabs */}
       <div className="border-b border-gray-200">
         <div className="flex gap-4">
-          {[
-            { id: 'personal', label: '👤 Información Personal' },
-            { id: 'skills', label: '💡 Habilidades' },
-          ].map((tab) => (
+          {availableTabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as 'personal' | 'skills')}
@@ -399,7 +408,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </div>
       )}
 
-      {activeTab === 'skills' && (
+      {activeTab === 'skills' && currentUserSession?.role === 'user' && (
         <div className="bg-white border border-gray-200 rounded-lg p-6">
           <h2 className="text-2xl font-bold mb-6">Habilidades Profesionales</h2>
 

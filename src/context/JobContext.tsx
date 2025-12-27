@@ -12,24 +12,63 @@ import {
   getDocs,
   QueryConstraint,
 } from 'firebase/firestore';
-import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { signOut } from 'firebase/auth';
 
 import {
   db,
   auth,
-  storage,
   getPublicCollectionPath,
   getPrivateCollectionPath,
 } from '@/firebase/firebase';
-import { JobOffer, UserPreferences, JobReport, Role, UserSession, UserProfile } from '@/types';
+import { JobOffer, Role, UserSession } from '@/types';
 import { SEED_JOBS } from '@/data/seedData';
+
+// =================================================================================
+// Definiciones de Tipos Locales
+// Se definen aquí para resolver errores de importación y para reflejar los cambios solicitados.
+// =================================================================================
+
+export interface UserPreferences {
+  keywords: string[];
+  minSalary: number;
+  locations: string[];
+  jobTypes: string[];
+  emailFrequency: 'daily' | 'weekly' | 'monthly';
+  sectorGeneral: string;
+  experience: string;
+  modality: string;
+}
+
+export interface EducationEntry {
+  institution: string;
+  degree: string;
+  fieldOfStudy?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+}
+
+export interface UserProfile {
+  uid: string;
+  name: string;
+  headline: string;
+  skills: string[];
+  education: EducationEntry[];
+}
 
 interface JobFilters {
   keyword: string;
   location: string;
   contractType?: JobOffer['contractType'];
   minSalary?: number;
+}
+
+export interface JobReport {
+  totalJobs: number;
+  avgSalary: number;
+  topSkills: { name: string; count: number }[];
+  jobsBySource: { source: string; count: number }[];
+  generatedAt: string;
 }
 
 interface LocalUserData {
@@ -52,8 +91,6 @@ interface JobContextType {
   updatePreferences: (prefs: Partial<UserPreferences>) => Promise<void>;
   addNewJob: (job: Omit<JobOffer, 'id' | 'postedAt'>) => Promise<void>;
   updateStudentProfile: (profile: Partial<Omit<UserProfile, 'uid'>>) => Promise<void>;
-  uploadCV: (file: File) => Promise<string | null>;
-  deleteCV: () => Promise<void>;
   deleteUserAccount: () => Promise<void>;
 
   currentFilters: JobFilters;
@@ -77,7 +114,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     keywords: [],
     minSalary: 0,
     locations: [],
-    jobTypes: [],
+    jobTypes: ['Full-time'],
     emailFrequency: 'weekly',
     sectorGeneral: 'Tecnología',
     experience: 'Sin experiencia',
@@ -218,7 +255,6 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
           headline: 'Busco mi primera oportunidad profesional.',
           skills: ['Comunicación', 'Trabajo en equipo'],
           education: [],
-          cvUrl: null,
         }
       );
       setPreferences(
@@ -226,7 +262,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
           keywords: [],
           minSalary: 0,
           locations: ['Remoto'],
-          jobTypes: ['Full-time'],
+          jobTypes: ['Full-time'], // Mantenido consistente
           emailFrequency: 'weekly',
           sectorGeneral: 'Tecnología',
           experience: 'Junior',
@@ -282,7 +318,6 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
             headline: 'Busco mi primera oportunidad profesional.',
             skills: ['Comunicación', 'Trabajo en equipo'],
             education: [],
-            cvUrl: null,
           };
           setDoc(profileDocRef, defaultProfile, { merge: true }).catch((e) =>
             console.error('Error creating default student profile:', e)
@@ -352,7 +387,7 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
   };
   const addNewJob = async (newJobData: Omit<JobOffer, 'id' | 'postedAt'>) => {
     if (!currentUserSession) return;
-    if (currentUserSession.role !== 'recruiter' && currentUserSession.role !== 'admin') return;
+    if (currentUserSession.role !== 'admin') return;
     if (!db) {
       // local simulation: prepend to jobs list
       const newJob: JobOffer = {
@@ -374,45 +409,6 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       console.log(`Nueva oferta publicada por ${currentUserSession.uid}`);
     } catch (error) {
       console.error('Error adding new job:', error);
-    }
-  };
-
-  const uploadCV = async (file: File): Promise<string | null> => {
-    if (!currentUserSession) {
-      console.error('User not logged in.');
-      return null;
-    }
-    const userId = currentUserSession.uid;
-    if (!storage) {
-      const simulatedUrl = `https://local.fake.storage/${userId}/cv_${Date.now()}.pdf`;
-      await updateStudentProfile({ cvUrl: simulatedUrl });
-      return simulatedUrl;
-    }
-    const cvRef = storageRef(storage, `cvs/${userId}/cv_${Date.now()}.pdf`);
-    try {
-      const snapshot = await uploadBytes(cvRef, file);
-      const downloadURL = await getDownloadURL(snapshot.ref);
-      await updateStudentProfile({ cvUrl: downloadURL });
-      return downloadURL;
-    } catch (error) {
-      console.error('Error uploading CV:', error);
-      return null;
-    }
-  };
-
-  const deleteCV = async () => {
-    if (!currentUserSession || !studentProfile || !studentProfile.cvUrl) return;
-    if (!storage) {
-      await updateStudentProfile({ cvUrl: null });
-      return;
-    }
-    try {
-      const fileRef = storageRef(storage, studentProfile.cvUrl);
-      await deleteObject(fileRef);
-      await updateStudentProfile({ cvUrl: null });
-      console.log('CV deleted successfully.');
-    } catch (error) {
-      console.error('Error deleting CV:', error);
     }
   };
 
@@ -445,9 +441,6 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     if (!currentUserSession) return;
     const userId = currentUserSession.uid;
     try {
-      if (studentProfile?.cvUrl) {
-        await deleteCV();
-      }
       if (!db) {
         try {
           if (typeof window !== 'undefined') localStorage.removeItem(localStorageKey(userId));
@@ -489,9 +482,12 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     const skillCounts: Record<string, number> = {};
     jobs.forEach((j) => j.tags?.forEach((t) => (skillCounts[t] = (skillCounts[t] || 0) + 1)));
     const topSkills = Object.entries(skillCounts)
-      .sort(([, a], [, b]) => b - a)
+      .sort(
+        ([, countA]: [string, number], [, countB]: [string, number]) => countB - countA
+      )
       .slice(0, 5)
-      .map(([name, count]) => ({ name, count }));
+      // Explicitly type the destructured array to avoid implicit 'any'
+      .map(([name, count]: [string, number]) => ({ name, count }));
     const sourceCounts: Record<string, number> = {};
     jobs.forEach(
       (j) =>
@@ -501,7 +497,8 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
       totalJobs: jobs.length,
       avgSalary,
       topSkills,
-      jobsBySource: Object.entries(sourceCounts).map(([source, count]) => ({
+      // Explicitly type the destructured array to avoid implicit 'any'
+      jobsBySource: Object.entries(sourceCounts).map(([source, count]: [string, number]) => ({
         source,
         count: count,
       })),
@@ -531,8 +528,6 @@ export const JobProvider: React.FC<JobProviderProps> = ({ children, currentUserS
     updatePreferences,
     addNewJob,
     updateStudentProfile,
-    uploadCV,
-    deleteCV,
     deleteUserAccount,
     currentFilters,
     setSearchFilters,

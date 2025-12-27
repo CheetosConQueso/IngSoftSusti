@@ -1,52 +1,41 @@
-import { Resend } from 'resend';
-import { JobServiceClient } from '@google-cloud/talent';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
+import type { Resend } from 'resend';
+import type { JobServiceClient } from '@google-cloud/talent';
 
-const RESEND_API_KEY_SECRET = defineSecret('RESEND_API_KEY');
+let resendClient: Resend | null = null;
+let talentClient: JobServiceClient | null = null;
 
-let resendClient: Resend | undefined;
-let talentClient: JobServiceClient | undefined;
+const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
 
-export function getResendClient(): Resend {
+/**
+ * Obtiene una instancia singleton del cliente de Resend.
+ * La inicialización es diferida (lazy) y se realiza solo una vez.
+ * @returns Una promesa que resuelve a una instancia de Resend o null si la API key no está configurada.
+ */
+export async function getResendClient(): Promise<Resend | null> {
   if (!resendClient) {
-    logger.info('[CLIENTS] Initializing Resend client...');
-    const resendApiKey = RESEND_API_KEY_SECRET.value();
-    if (resendApiKey) {
-      resendClient = new Resend(resendApiKey);
-      logger.info('[CLIENTS] Resend client initialized.');
-    } else {
-      logger.error(
-        '[CLIENTS] RESEND_API_KEY secret not available. Resend client cannot be initialized.'
-      );
-      throw new Error('RESEND_API_KEY secret is not configured or available.');
-    }
+    const resendApiKey = RESEND_API_KEY.value();
+    if (!resendApiKey) { logger.warn('El secreto RESEND_API_KEY no está disponible.'); return null; }
+    // Importación dinámica para evitar la carga durante el despliegue
+    const { Resend: ResendConstructor } = await import('resend');
+    resendClient = new ResendConstructor(resendApiKey);
+    logger.info('Cliente de Resend inicializado.');
   }
-
-  if (!resendClient) {
-    throw new Error('Resend client is not available after initialization attempt.');
-  }
-
   return resendClient;
 }
 
-export function getTalentClient(): JobServiceClient {
+/**
+ * Obtiene una instancia singleton del cliente de Google Cloud Talent Solution.
+ * La inicialización es diferida (lazy) y se realiza solo una vez.
+ * @returns Una promesa que resuelve a una instancia de JobServiceClient.
+ */
+export async function getTalentClient(): Promise<JobServiceClient> {
   if (!talentClient) {
-    logger.info('[CLIENTS] Initializing Google Talent Solution client...');
-    try {
-      talentClient = new JobServiceClient();
-      logger.info('[CLIENTS] Google Talent Solution client initialized.');
-    } catch (error) {
-      logger.error('[CLIENTS] Error initializing Google Talent Solution client:', error);
-      throw new Error('Failed to initialize Google Talent Solution client.'); // Lanzar un error para indicar un fallo crítico
-    }
+    // Importación dinámica para evitar la carga durante el despliegue
+    const { JobServiceClient: TalentServiceClient } = await import('@google-cloud/talent');
+    talentClient = new TalentServiceClient();
+    logger.info('Cliente de Google Cloud Talent Solution inicializado.');
   }
-
-  if (!talentClient) {
-    // This state should not be reachable if the above logic is sound, but it satisfies the type checker
-    // and guards against unforeseen race conditions or logic errors.
-    throw new Error('Talent client is not available after initialization attempt.');
-  }
-
   return talentClient;
 }

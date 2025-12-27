@@ -4,8 +4,17 @@
 // del antiguo jobStorageService.ts para mejorar la cohesión y claridad.
 
 import { collection, setDoc, doc, getDoc, getDocs, updateDoc, Timestamp } from 'firebase/firestore';
-import { db, collections } from '@/firebase/firebase';
+import { db, collections, functions } from '@/firebase/firebase';
 import { Role, UserProfile, JobSearchPreferences, UserForAdmin } from '@/types';
+import { httpsCallable } from 'firebase/functions';
+
+/**
+ * Define el tipo de respuesta esperado de la función 'regenerateRecommendationsForUser'.
+ */
+interface RegenerationResult {
+  success: boolean;
+  message: string;
+}
 
 /**
  * Servicio para interactuar con la colección de usuarios en Firestore.
@@ -160,6 +169,29 @@ class UserService {
   async deleteUserAdmin(userId: string): Promise<void> {
     console.warn(`La eliminación del usuario ${userId} debe ser manejada por una Cloud Function.`);
     throw new Error('La eliminación de usuarios no está implementada directamente en el cliente por seguridad y complejidad.');
+  }
+
+  /**
+   * Triggers the regeneration of recommendations for a specific user on the backend.
+   * @param uid The user's ID.
+   */
+  async triggerRecommendationRegeneration(uid: string): Promise<RegenerationResult> {
+    try {
+      // Prepara la función invocable, especificando los tipos de entrada y salida.
+      const regenerateRecommendationsFn = httpsCallable<
+        { userId: string },
+        RegenerationResult
+      >(functions, 'regenerateRecommendationsForUser');
+
+      console.log(`[userService] Triggering recommendation regeneration for user ${uid}`);
+      const result = await regenerateRecommendationsFn({ userId: uid }); // result.data ahora es de tipo RegenerationResult
+      console.log('[userService] Regeneration result:', result.data);
+      return result.data;
+    } catch (error) {
+      console.error('Error triggering recommendation regeneration:', error);
+      // Relanza el error para que el componente que llama pueda manejarlo.
+      throw error;
+    }
   }
 }
 

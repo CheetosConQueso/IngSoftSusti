@@ -3,7 +3,7 @@
 // Comentario: El archivo ha sido movido a la nueva carpeta 'user'.
 // Se ha actualizado para usar 'jobService' en lugar de 'jobStorageService'.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Search, Briefcase} from 'lucide-react';
 import type { JobListing } from '@/firebase/firebase';
 import { jobService } from '@/services/jobService';
@@ -11,17 +11,23 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import JobCard from '@/components/ui/JobCard';
 import { useAuth } from '@/auth/AuthContext'; // Importar el hook de autenticación
+import { DocumentSnapshot } from 'firebase/firestore';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 
 const JobSearchScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
   const [jobs, setJobs] = useState<JobListing[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [lastVisible, setLastVisible] = useState<DocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(true);
   // Usamos un Map para asociar el ID del trabajo (job.id) con el ID del documento guardado (savedJob.id)
   const [savedJobsMap, setSavedJobsMap] = useState<Map<string, string>>(new Map());
 
   // Usamos el hook para obtener el estado de autenticación del usuario.
   const { currentUserSession } = useAuth();
+  const PAGE_SIZE = 20;
 
   useEffect(() => {
     if (!currentUserSession?.uid) {
@@ -31,41 +37,64 @@ const JobSearchScreen: React.FC = () => {
       return;
     }
 
-    const loadInitialData = async () => {
+    const loadSavedJobs = async () => {
       try {
         // Cargar trabajos guardados
         const saved = await jobService.getSavedJobs(currentUserSession.uid);
         const newMap = new Map(saved.map((s) => [s.jobId, s.id]));
         setSavedJobsMap(newMap);
-
-        await handleSearch();
       } catch (error) {
         console.error('Error cargando ofertas guardadas:', error);
       }
     };
 
-    void loadInitialData();
+    void loadSavedJobs();
     // La dependencia [user?.uid] asegura que esto se ejecute cuando el usuario inicie sesión
     // y cada vez que este componente se monte con un usuario válido.
   }, [currentUserSession?.uid]);
 
-  const handleSearch = async (event?: React.FormEvent) => {
-    if (event) event.preventDefault(); // Prevenir recarga de página si viene de un form
-    setLoading(true);
+  const fetchJobs = useCallback(async (isNewSearch: boolean) => {
+    if (isNewSearch) {
+      setLoading(true);
+      setJobs([]);
+      setLastVisible(null);
+      setHasMore(true);
+    } else {
+      setLoadingMore(true);
+    }
+
     try {
-      // Llamamos a nuestro nuevo backend.
-      // Ahora usamos jobService para buscar directamente en Firestore
-      const results = await jobService.searchJobs({
-        keyword: query,
-        location: location,
-      });
-      setJobs(results);
+      const result = await jobService.searchJobs(
+        { keyword: query, location: location },
+        PAGE_SIZE,
+        isNewSearch ? null : lastVisible
+      );
+
+      if (result.jobs.length < PAGE_SIZE) {
+        setHasMore(false);
+      }
+
+      setJobs((prevJobs) => (isNewSearch ? result.jobs : [...prevJobs, ...result.jobs]));
+      setLastVisible(result.lastVisible);
     } catch (error) {
-      console.error('Error en búsqueda:', error);
+      console.error("Error al buscar trabajos:", error);
+      setHasMore(false);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
-  };
+  }, [query, location, lastVisible]);
+
+  // Efecto para la búsqueda inicial y cuando cambia el término de búsqueda
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      void fetchJobs(true); // `true` indica que es una nueva búsqueda
+    }, 500); // Debounce para no buscar en cada pulsación
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [query, location]); // Se ejecuta cuando query o location cambian
 
   const handleSaveJob = async (job: JobListing) => {
     if (!currentUserSession?.uid) {
@@ -117,7 +146,7 @@ const JobSearchScreen: React.FC = () => {
         </div>
 
         {/* Search Bar */}
-        <form onSubmit={handleSearch} className="bg-white rounded-lg shadow-md p-6 mb-8">
+        <form onSubmit={(e) => { e.preventDefault(); void fetchJobs(true); }} className="bg-white rounded-lg shadow-md p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -140,7 +169,7 @@ const JobSearchScreen: React.FC = () => {
               />
             </div>
             <div className="flex items-end">
-              <Button type="submit" isLoading={loading} className="w-full" fullWidth={true}>
+              <Button type="submit" isLoading={loading && !loadingMore} className="w-full" fullWidth={true}>
                 <Search size={18} className="mr-2" />
                 Buscar
               </Button>
@@ -149,35 +178,37 @@ const JobSearchScreen: React.FC = () => {
         </form>
 
         {/* Jobs List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {jobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              isSaved={savedJobsMap.has(job.id)}
-              onSaveToggle={() => handleSaveJob(job)} // Mantener la funcionalidad de guardar
-              showSelection={false} // Deshabilitar la selección en la UI
-            />
-          ))}
-        </div>
-
-        {/* Empty State */}
-        {!loading && jobs.length === 0 && (
+        {loading && jobs.length === 0 ? (
+          <div className="text-center py-16">
+            <LoadingSpinner />
+          </div>
+        ) : !loading && jobs.length === 0 ? (
           <div className="text-center py-16">
             <Briefcase size={48} className="mx-auto text-gray-300 mb-4" />
             <p className="text-gray-500 text-lg">
               No se encontraron ofertas. Intenta con otros criterios de búsqueda.
             </p>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                isSaved={savedJobsMap.has(job.id)}
+                onSaveToggle={() => handleSaveJob(job)}
+                showSelection={false}
+              />
+            ))}
+          </div>
         )}
 
-        {/* Loading State */}
-        {loading && (
-          <div className="text-center py-16">
-            <div className="inline-flex items-center gap-2">
-              <div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full"></div>
-              <span className="text-gray-600">Buscando ofertas...</span>
-            </div>
+        {/* Load More Button */}
+        {!loading && hasMore && (
+          <div className="text-center mt-8">
+            <Button onClick={() => void fetchJobs(false)} isLoading={loadingMore}>
+              Cargar más
+            </Button>
           </div>
         )}
       </div>
